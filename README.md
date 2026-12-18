@@ -1,86 +1,106 @@
 <p align="center">
-  <img src="docs/launcher.png" alt="Kecks Client" width="820">
+  <img src="docs/banner.jpg" alt="Kecks Client" width="900">
 </p>
 
-<h1 align="center">Kecks Client</h1>
-
 <p align="center">
-  Minecraft-Launcher für Windows mit eigenem Mod. Geschrieben in Rust, startet sofort und bleibt klein.<br>
-  <a href="../../releases/latest"><b>Download</b></a> | <a href="README.en.md">English</a>
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest"><img src="https://img.shields.io/github/v/release/KecksKruemmel/kecks-client?style=flat-square&color=e8a95b&labelColor=17110d&label=Version" alt="Version"></a>
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases"><img src="https://img.shields.io/github/downloads/KecksKruemmel/kecks-client/total?style=flat-square&color=e8a95b&labelColor=17110d&label=Downloads" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-e8a95b?style=flat-square&labelColor=17110d" alt="Windows 10 und 11">
+  <img src="https://img.shields.io/badge/Minecraft-1.21.11-e8a95b?style=flat-square&labelColor=17110d" alt="Minecraft 1.21.11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-e8a95b?style=flat-square&labelColor=17110d" alt="MIT"></a>
+  <a href="https://discord.gg/bPB3p9ranD"><img src="https://img.shields.io/badge/Discord-Support-e8a95b?style=flat-square&labelColor=17110d&logo=discord&logoColor=f5eadb" alt="Discord"></a>
 </p>
 
----
-
-## Was er kann
-
-**Launcher**
-
-- Instanzen mit Vanilla, Fabric oder Quilt, ab Minecraft 1.8. Die passende Java-Version lädt er selbst.
-- Mods, Shader, Resourcepacks und Modpacks direkt von Modrinth, mit Kategorien, Sortierung und Abhängigkeiten. Bei Modpacks wählst du vorher aus, welche Dateien mitkommen.
-- Hinweis, wenn es Updates für deine Mods gibt. Ein Klick aktualisiert alle.
-- Dein Skin in 3D, auf der Startseite und auf der Skin-Seite, mit Animationen zum Auswählen.
-- Welten sichern und wiederherstellen, Screenshots ansehen, Serverstatus mit direktem Beitreten.
-- Konsole mit Fehlern in Farbe und eine Anzeige, wie schnell das Spiel bereit war.
-- Anmeldung mit Microsoft per Code. Das Token liegt verschlüsselt (Windows DPAPI) auf deinem PC.
-- Sechs Farbschemata, eigene Akzentfarbe, Größe von 90 bis 125 %.
-- Keine Telemetrie, kein Konto bei uns.
-
 <p align="center">
-  <img src="docs/farbschemata.png" alt="Farbschemata" width="820">
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest/download/KecksClient-Setup.exe"><img src="https://img.shields.io/badge/Download-KecksClient--Setup.exe-e8a95b?style=for-the-badge&labelColor=17110d" alt="Download"></a>
 </p>
 
-**Kecks-Mod im Spiel** (Fabric 1.21.11, wird automatisch mitgeladen)
+<p align="center">
+  Minecraft-Launcher für Windows, geschrieben in Rust.<br>
+  Startet sofort und bringt einen eigenen Mod mit 63 Modulen für PvP, HUD und Leistung mit.<br>
+  <sub><b>Deutsch</b> | <a href="README.en.md">English</a></sub>
+</p>
 
-63 eigene Module, alle selbst geschrieben und einzeln einstellbar. Keine fremden Mods nötig.
+<br>
 
-- Menü mit **Rechts-Shift**: alles an- und abschalten, Einstellungen direkt daneben.
-- **PvP:** eigenes Fadenkreuz, Ziel-Umriss, Ziel-HUD mit Leben und Rüstung, Kills und Serie, Kill-Effekte (Blitz, Totem, Feuerwerk), Krit-Anzeige, Treffer-Sound und Partikel, Combo und Reichweite, Totem-Zähler, Ping als Zahl in der Tabliste, Item-Ansicht, Schlag-Animation, Leben- und Rüstungs-Warnung, Auto-GG, klare Sicht in Lava und Wasser, Scoreboard ohne rote Zahlen.
-- **HUD:** FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, nächster Gegner und mehr. Frei verschiebbar im HUD-Editor, Boxen in Form, Farbe, Rand und Abstand einstellbar.
-- **Optik:** Time Changer mit Zeitraffer, Wetter-Changer, Fullbright, Zoom (Taste C), kein Schadenswackeln, kleines Feuer, keine Vignette, eigener Nametag in F5.
-- **Leistung:** weniger Partikel, Entity- und Kisten-Sichtweite, keine Wolken, keine Schatten, weniger FPS im Hintergrund und in Menüs.
-- Texturen direkt im Spiel suchen und installieren, ohne das Spiel zu verlassen.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Sofort da</h3>
+      Der Launcher öffnet in unter einer Sekunde. Java, Fabric und der Kecks-Mod richten sich von selbst ein.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Gebaut für PvP</h3>
+      Ziel-HUD, Kill-Effekte, Krit-Anzeige, eigenes Fadenkreuz und mehr. Alles selbst geschrieben, keine fremden Mods.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Offen und sauber</h3>
+      Open Source, keine Telemetrie, kein Konto bei uns. Dein Microsoft-Token bleibt verschlüsselt auf deinem PC.
+    </td>
+  </tr>
+</table>
+
+## Im Spiel
+
+Im Spiel öffnet **Rechts-Shift** das Menü. Jedes Modul lässt sich einzeln an- und abschalten und direkt daneben einstellen.
 
 <p align="center">
-  <img src="docs/ingame-pvp.jpg" alt="PvP im Spiel" width="410">
-  <img src="docs/ingame-kill.jpg" alt="Kill-Effekt" width="410">
+  <img src="docs/ingame-pvp.jpg" alt="PvP mit Ziel-HUD" width="49%">
+  <img src="docs/ingame-kill.jpg" alt="Kill-Effekt" width="49%">
+</p>
+
+| Bereich | Module |
+| --- | --- |
+| **PvP** | Fadenkreuz, Ziel-Umriss, Ziel-HUD, Kills und Serie, Kill-Effekte, Krit-Anzeige, Treffer-Sound, Treffer-Partikel, Combo, Reichweite, Totem-Zähler, Ping als Zahl, Item-Ansicht, Schlag-Animation, Leben-Warnung, Rüstungs-Warnung, Auto-GG, Klare Sicht, Scoreboard |
+| **HUD** | FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Server, Spieltag, Biom, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, Nächster Gegner, Sättigung, Haltbarkeit, Reittier, Sprint-Status |
+| **Optik** | Time Changer, Wetter-Changer, Fullbright, Zoom, Kein Schadenswackeln, Kleines Feuer, Keine Vignette, Eigener Nametag |
+| **Leistung** | Weniger Partikel, Entity-Sichtweite, Kisten-Sichtweite, Keine Wolken, Keine Schatten, Keine Abbau-Partikel, Hintergrund-FPS, Menü-FPS |
+| **Spiel** | Auto-Sprint, Schleichen umschalten, Essens-Info, Todespunkt |
+
+Die HUD-Anzeigen schiebst du im HUD-Editor frei herum. Form, Farbe, Rand und Abstand der Boxen sind einstellbar. Texturen suchst und installierst du direkt im Spiel.
+
+<p align="center">
+  <img src="docs/ingame-pvp-menue.jpg" alt="PvP-Menü" width="49%">
+  <img src="docs/ingame-texturen.jpg" alt="Texturen im Spiel" width="49%">
+</p>
+
+## Der Launcher
+
+- Instanzen mit Vanilla, Fabric oder Quilt ab Minecraft 1.8
+- Mods, Shader, Resourcepacks und Modpacks von Modrinth, mit Kategorien und Abhängigkeiten
+- Bei Modpacks wählst du vorher aus, welche Dateien mitkommen
+- Hinweis bei Mod-Updates, ein Klick aktualisiert alle
+- Dein Skin in 3D, mit Animationen zum Auswählen
+- Welten sichern, Screenshots ansehen, Server mit einem Klick beitreten
+- Konsole mit farbigen Fehlern und Anzeige, wie schnell das Spiel bereit war
+- Sechs Farbschemata, eigene Akzentfarbe, Größe von 90 bis 125 %
+
+<p align="center">
+  <img src="docs/launcher.png" alt="Startseite" width="49%">
+  <img src="docs/skin.png" alt="Skin in 3D" width="49%">
 </p>
 <p align="center">
-  <img src="docs/ingame-pvp-menue.jpg" alt="PvP-Menü" width="410">
-  <img src="docs/ingame-texturen.jpg" alt="Texturen im Spiel" width="410">
+  <img src="docs/discover.png" alt="Entdecken" width="49%">
+  <img src="docs/mod-einstellungen.png" alt="Mod-Einstellungen" width="49%">
 </p>
 <p align="center">
-  <img src="docs/ingame-hud.jpg" alt="HUD" width="410">
-  <img src="docs/ingame-nametag.jpg" alt="Eigener Nametag" width="410">
+  <img src="docs/farbschemata.png" alt="Farbschemata" width="98%">
 </p>
 
 ## Installieren
 
-1. [`KecksClient-Setup.exe`](../../releases/latest) herunterladen und starten.
-2. Installieren klicken. Adminrechte braucht es nicht.
-3. Mit Microsoft anmelden, Instanz wählen, Spielen.
+1. [`KecksClient-Setup.exe`](https://github.com/KecksKruemmel/kecks-client/releases/latest/download/KecksClient-Setup.exe) herunterladen und starten
+2. Auf Installieren klicken, Adminrechte braucht es nicht
+3. Mit Microsoft anmelden, Instanz wählen, Spielen
 
-Deine Instanzen und Welten liegen in `%APPDATA%\KecksClient` und bleiben bei Updates erhalten. Entfernen geht über die Windows-Einstellungen unter Apps.
+Wer nichts installieren will, nimmt die portable `KecksClient.exe` aus dem [Release](https://github.com/KecksKruemmel/kecks-client/releases/latest). Deine Instanzen und Welten liegen in `%APPDATA%\KecksClient` und bleiben bei Updates erhalten. Deinstallieren geht über die Windows-Einstellungen unter Apps.
 
-<p align="center">
-  <img src="docs/setup.png" alt="Setup" width="360">
-</p>
+Windows SmartScreen kann beim ersten Start warnen, weil die Datei nicht signiert ist. Dann auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Die Prüfsummen stehen in `SHA256SUMS` im Release.
 
-## Mehr Bilder
+<details>
+<summary><b>Selbst bauen</b></summary>
 
-<p align="center">
-  <img src="docs/discover.png" alt="Entdecken" width="410">
-  <img src="docs/skin.png" alt="Skin in 3D" width="410">
-</p>
-<p align="center">
-  <img src="docs/aussehen.png" alt="Aussehen" width="410">
-  <img src="docs/ingame-menue.jpg" alt="Menü im Spiel" width="410">
-</p>
-<p align="center">
-  <img src="docs/instances.png" alt="Instanzen" width="410">
-  <img src="docs/mod-einstellungen.png" alt="Mod-Einstellungen" width="410">
-</p>
-
-## Selbst bauen
+<br>
 
 Rust mit der MSVC-Toolchain:
 
@@ -97,9 +117,11 @@ gradlew build
 copy build\libs\kecksclient-1.0.0.jar ..\assets\kecksclient.jar
 ```
 
+</details>
+
 ## Lizenz
 
-MIT. Schrift „Kecks Pixel“ unter der SIL Open Font License.
+MIT. Die Schrift „Kecks Pixel“ steht unter der SIL Open Font License.
 Kein offizielles Minecraft-Produkt und nicht mit Mojang oder Microsoft verbunden.
 
 <p align="center"><sub>by Kecks_Krümmel</sub></p>
