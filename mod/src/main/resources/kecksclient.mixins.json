@@ -1,0 +1,31 @@
+{
+  "required": true,
+  "package": "de.keckskruemmel.kecksclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AvatarRendererMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "ClientLevelMixin",
+    "ClientLevelDataMixin",
+    "ClientPacketListenerMixin",
+    "EntityRenderDispatcherMixin",
+    "EntityRendererMixin",
+    "FogEnvironmentMixin",
+    "FramerateLimitTrackerMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "ItemInHandRendererMixin",
+    "LevelMixin",
+    "LivingEntityMixin",
+    "MouseHandlerMixin",
+    "ObjectiveMixin",
+    "OptionInstanceMixin",
+    "OptionsMixin",
+    "ParticleEngineMixin",
+    "PlayerTabOverlayMixin",
+    "ScreenEffectRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

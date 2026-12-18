@@ -1,0 +1,30 @@
+[package]
+name = "kecks-client"
+version = "3.0.0"
+edition = "2024"
+description = "Minecraft launcher for Windows by Kecks_Krümmel"
+license = "MIT"
+repository = "https://github.com/KecksKruemmel/kecks-client"
+
+[workspace]
+members = [".", "installer"]
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+raw-window-handle = "0.6"
+rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+ureq = { version = "3", features = ["json"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_System_SystemInformation"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[build-dependencies]
+embed-resource = "3.0.12"
