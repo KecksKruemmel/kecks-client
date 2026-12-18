@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "kecks-client"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "eframe",
  "embed-resource",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "kecks-client-setup"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "eframe",
  "embed-resource",

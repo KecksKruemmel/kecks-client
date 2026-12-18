@@ -1,6 +1,7 @@
 package de.keckskruemmel.kecksclient.hud;
 
 import de.keckskruemmel.kecksclient.gui.Draw;
+import de.keckskruemmel.kecksclient.gui.Lang;
 import de.keckskruemmel.kecksclient.module.Extras;
 import de.keckskruemmel.kecksclient.module.Modules;
 import net.minecraft.client.gui.GuiGraphics;
@@ -67,7 +68,7 @@ public final class MoreHud {
 			Entity target = mc.crosshairPickEntity;
 			if (target != null) {
 				String name = target.getDisplayName().getString();
-				if (target instanceof LivingEntity l) return List.of(name, one(l.getHealth()) + " / " + one(l.getMaxHealth()) + " Leben");
+				if (target instanceof LivingEntity l) return List.of(name, one(l.getHealth()) + " / " + one(l.getMaxHealth()) + Lang.tr(" Leben"));
 				return List.of(name);
 			}
 			if (blocks.value && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
@@ -90,7 +91,7 @@ public final class MoreHud {
 				if (s.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) have += s.getCount();
 			}
 			int pops = Extras.TotemPops.POPS.getOrDefault(mc.player.getGameProfile().name(), 0);
-			return List.of(have + " Totems" + (pops > 0 ? ", " + pops + " verbraucht" : ""));
+			return List.of(have + Lang.tr(" Totems") + (pops > 0 ? ", " + pops + Lang.tr(" verbraucht") : ""));
 		}
 	}
 
@@ -100,7 +101,7 @@ public final class MoreHud {
 		}
 
 		protected List<String> lines(Minecraft mc) {
-			return Extras.Combat.combo > 1 ? List.of(Extras.Combat.combo + " Combo") : List.of("0 Combo");
+			return Extras.Combat.combo > 1 ? List.of(Extras.Combat.combo + Lang.tr(" Combo")) : List.of(Lang.tr("0 Combo"));
 		}
 	}
 
@@ -122,7 +123,7 @@ public final class MoreHud {
 		protected List<String> lines(Minecraft mc) {
 			if (mc.player == null) return List.of();
 			var food = mc.player.getFoodData();
-			return List.of(food.getFoodLevel() + " Hunger, " + one(food.getSaturationLevel()) + " Sättigung");
+			return List.of(food.getFoodLevel() + Lang.tr(" Hunger, ") + one(food.getSaturationLevel()) + Lang.tr(" Sättigung"));
 		}
 	}
 
@@ -136,7 +137,7 @@ public final class MoreHud {
 			ItemStack s = mc.player.getMainHandItem();
 			if (!s.isDamageableItem()) return List.of();
 			int left = s.getMaxDamage() - s.getDamageValue();
-			String warn = left * 10 < s.getMaxDamage() ? "  Fast kaputt!" : "";
+			String warn = left * 10 < s.getMaxDamage() ? Lang.tr("  Fast kaputt!") : "";
 			return List.of(left + " / " + s.getMaxDamage() + warn);
 		}
 	}
@@ -149,9 +150,9 @@ public final class MoreHud {
 		protected List<String> lines(Minecraft mc) {
 			if (mc.player == null || !(mc.player.getVehicle() instanceof LivingEntity ride)) return List.of();
 			List<String> out = new ArrayList<>();
-			out.add(one(ride.getHealth()) + " / " + one(ride.getMaxHealth()) + " Leben");
+			out.add(one(ride.getHealth()) + " / " + one(ride.getMaxHealth()) + Lang.tr(" Leben"));
 			out.add(one(ride.getAttributeValue(Attributes.MOVEMENT_SPEED) * 42.16) + " m/s");
-			if (ride instanceof AbstractHorse) out.add("Sprung " + one(ride.getAttributeValue(Attributes.JUMP_STRENGTH)));
+			if (ride instanceof AbstractHorse) out.add(Lang.tr("Sprung ") + one(ride.getAttributeValue(Attributes.JUMP_STRENGTH)));
 			return out;
 		}
 	}
@@ -164,7 +165,7 @@ public final class MoreHud {
 		protected List<String> lines(Minecraft mc) {
 			if (mc.player == null || !mc.player.isUsingItem() || !(mc.player.getUseItem().getItem() instanceof BowItem)) return List.of();
 			float power = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
-			return List.of(power >= 1 ? "Bogen voll" : "Bogen " + Math.round(power * 100) + " %");
+			return List.of(power >= 1 ? Lang.tr("Bogen voll") : Lang.tr("Bogen ") + Math.round(power * 100) + " %");
 		}
 	}
 
@@ -205,10 +206,10 @@ public final class MoreHud {
 				else if (s.is(Items.ENDER_PEARL)) pearls += s.getCount();
 			}
 			List<String> out = new ArrayList<>();
-			if (arrows > 0) out.add(arrows + " Pfeile");
-			if (potions > 0) out.add(potions + " Wurftränke");
-			if (apples > 0) out.add(apples + " Goldäpfel");
-			if (pearls > 0) out.add(pearls + " Perlen");
+			if (arrows > 0) out.add(arrows + Lang.tr(" Pfeile"));
+			if (potions > 0) out.add(potions + Lang.tr(" Wurftränke"));
+			if (apples > 0) out.add(apples + Lang.tr(" Goldäpfel"));
+			if (pearls > 0) out.add(pearls + Lang.tr(" Perlen"));
 			return out;
 		}
 	}
@@ -231,7 +232,7 @@ public final class MoreHud {
 				}
 			}
 			if (best == null) return List.of();
-			return List.of(best.getGameProfile().name() + "  " + one(Math.sqrt(bestDist)) + " m, " + one(best.getHealth()) + " Leben");
+			return List.of(best.getGameProfile().name() + "  " + one(Math.sqrt(bestDist)) + " m, " + one(best.getHealth()) + Lang.tr(" Leben"));
 		}
 	}
 
@@ -247,7 +248,7 @@ public final class MoreHud {
 		}
 
 		private String info(Minecraft mc, LivingEntity t) {
-			return one(t.getHealth()) + " \u2764  " + t.getArmorValue() + " Rüstung  " + one(mc.player.distanceTo(t)) + " m";
+			return one(t.getHealth()) + " \u2764  " + t.getArmorValue() + Lang.tr(" Rüstung  ") + one(mc.player.distanceTo(t)) + " m";
 		}
 
 		protected int contentWidth(Minecraft mc) {
@@ -282,7 +283,7 @@ public final class MoreHud {
 
 		protected List<String> lines(Minecraft mc) {
 			int k = Extras.Combat.kills, s = Extras.Combat.streak;
-			return List.of(k + (k == 1 ? " Kill" : " Kills") + (s > 1 ? ", Serie " + s : ""));
+			return List.of(k + (k == 1 ? Lang.tr(" Kill") : Lang.tr(" Kills")) + (s > 1 ? Lang.tr(", Serie ") + s : ""));
 		}
 	}
 

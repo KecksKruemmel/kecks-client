@@ -169,7 +169,7 @@ public final class PackScreen extends Screen {
 		Draw.string(g, initial, x + 16 - Draw.width(initial) / 2, y + 11, Draw.accent());
 		String title = font.plainSubstrByWidth(r.title, rw - 120);
 		Draw.string(g, title, x + 32, y + 6, Draw.TEXT());
-		Draw.string(g, "von " + r.author + ", " + count(r.downloads), x + 32, y + 18, Draw.MUTED());
+		Draw.string(g, Lang.tr("von ") + r.author + ", " + count(r.downloads), x + 32, y + 18, Draw.MUTED());
 		String st = state.get(r.id);
 		String label = st == null ? "Installieren" : st;
 		int bw = Draw.width(label) + 16, bx = x + rw - bw - 8, by = y + 7;
@@ -239,7 +239,7 @@ public final class PackScreen extends Screen {
 		}).whenComplete((list, error) -> minecraft.execute(() -> {
 			if (id != generation) return;
 			results = list == null ? List.of() : list;
-			status = error != null ? "Modrinth antwortet gerade nicht" : query.isEmpty() ? "Nichts gefunden" : "Keine Treffer für „" + query + "“";
+			status = error != null ? "Modrinth antwortet gerade nicht" : query.isEmpty() ? "Nichts gefunden" : Lang.tr("Keine Treffer für") + " „" + query + "“";
 		}));
 	}
 
@@ -295,8 +295,8 @@ public final class PackScreen extends Screen {
 	}
 
 	private static String count(long n) {
-		if (n >= 1_000_000) return String.format(Locale.GERMANY, "%.1f Mio.", n / 1e6);
-		if (n >= 1_000) return (n / 1000) + " Tsd.";
+		if (n >= 1_000_000) return String.format(Locale.GERMANY, "%.1f", n / 1e6) + Lang.tr(" Mio.");
+		if (n >= 1_000) return (n / 1000) + Lang.tr(" Tsd.");
 		return String.valueOf(n);
 	}
 

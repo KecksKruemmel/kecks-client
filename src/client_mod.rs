@@ -20,7 +20,7 @@ const fn m(id: &'static str, name: &'static str, group: &'static str, default: b
     Module { id, name, group, default }
 }
 
-pub const MODULES: [Module; 63] = [
+pub const MODULES: [Module; 76] = [
     m("fps", "FPS", "HUD", true),
     m("cps", "CPS", "HUD", false),
     m("coords", "Koordinaten", "HUD", true),
@@ -48,6 +48,11 @@ pub const MODULES: [Module; 63] = [
     m("target_hud", "Ziel-HUD", "HUD", false),
     m("kills", "Kills", "HUD", false),
     m("sprint_status", "Sprint-Status", "HUD", false),
+    m("memory", "Arbeitsspeicher", "HUD", false),
+    m("session", "Sitzungszeit", "HUD", false),
+    m("health", "Lebenspunkte", "HUD", false),
+    m("item_count", "Item-Zähler", "HUD", false),
+    m("light", "Lichtlevel", "HUD", false),
     m("crosshair", "Fadenkreuz", "PvP", false),
     m("target_outline", "Ziel-Umriss", "PvP", false),
     m("ping_numbers", "Ping als Zahl", "PvP", true),
@@ -64,6 +69,7 @@ pub const MODULES: [Module; 63] = [
     m("auto_gg", "Auto-GG", "PvP", false),
     m("clear_view", "Klare Sicht", "PvP", false),
     m("scoreboard", "Scoreboard", "PvP", false),
+    m("hitboxes", "Hitboxen", "PvP", false),
     m("food_info", "Essens-Info", "Spiel", true),
     m("death_point", "Todespunkt", "Spiel", true),
     m("auto_sprint", "Auto-Sprint", "Spiel", false),
@@ -76,6 +82,13 @@ pub const MODULES: [Module; 63] = [
     m("own_nametag", "Eigener Nametag", "Optik", true),
     m("day_time", "Time Changer", "Optik", false),
     m("no_vignette", "Keine Vignette", "Optik", false),
+    m("no_pumpkin", "Kein Kürbisblick", "Optik", false),
+    m("no_water", "Klares Unterwasser", "Optik", false),
+    m("fixed_fov", "Fester Blickwinkel", "Optik", false),
+    m("no_toasts", "Keine Hinweisfenster", "Spiel", false),
+    m("chat_time", "Chat-Uhrzeit", "Spiel", false),
+    m("freelook", "Freelook", "Spiel", false),
+    m("durability_tip", "Haltbarkeit im Tooltip", "Spiel", false),
     m("particles", "Weniger Partikel", "Leistung", false),
     m("background_fps", "Hintergrund-FPS", "Leistung", true),
     m("entity_distance", "Entity-Sichtweite", "Leistung", false),

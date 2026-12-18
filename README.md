@@ -17,7 +17,7 @@
 
 <p align="center">
   Minecraft-Launcher für Windows, geschrieben in Rust.<br>
-  Startet sofort und bringt einen eigenen Mod mit 63 Modulen für PvP, HUD und Leistung mit.<br>
+  Startet sofort und bringt einen eigenen Mod mit 76 Modulen für PvP, HUD und Leistung mit.<br>
   <sub><b>Deutsch</b> | <a href="README.en.md">English</a></sub>
 </p>
 
@@ -31,7 +31,7 @@
     </td>
     <td width="33%" valign="top">
       <h3>Gebaut für PvP</h3>
-      Ziel-HUD, Kill-Effekte, Krit-Anzeige, eigenes Fadenkreuz und mehr. Alles selbst geschrieben, keine fremden Mods.
+      Ziel-HUD, Kill-Effekte, Krit-Anzeige, eigenes Fadenkreuz und mehr. Alles selbst geschrieben, keine fremden Mods. Das Menü gibt es auf Deutsch, Englisch, Französisch, Spanisch, Polnisch und Türkisch.
     </td>
     <td width="33%" valign="top">
       <h3>Offen und sauber</h3>
@@ -42,7 +42,7 @@
 
 ## Im Spiel
 
-Im Spiel öffnet **Rechts-Shift** das Menü. Jedes Modul lässt sich einzeln an- und abschalten und direkt daneben einstellen.
+Im Spiel öffnet **Rechts-Shift** das Menü. Jedes Modul lässt sich einzeln an- und abschalten und direkt daneben einstellen. Die Suche oben im Menü findet Module in allen Bereichen, beim Fadenkreuz siehst du eine Vorschau.
 
 <p align="center">
   <img src="docs/ingame-pvp.jpg" alt="PvP mit Ziel-HUD" width="49%">
@@ -51,11 +51,11 @@ Im Spiel öffnet **Rechts-Shift** das Menü. Jedes Modul lässt sich einzeln an-
 
 | Bereich | Module |
 | --- | --- |
-| **PvP** | Fadenkreuz, Ziel-Umriss, Ziel-HUD, Kills und Serie, Kill-Effekte, Krit-Anzeige, Treffer-Sound, Treffer-Partikel, Combo, Reichweite, Totem-Zähler, Ping als Zahl, Item-Ansicht, Schlag-Animation, Leben-Warnung, Rüstungs-Warnung, Auto-GG, Klare Sicht, Scoreboard |
-| **HUD** | FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Server, Spieltag, Biom, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, Nächster Gegner, Sättigung, Haltbarkeit, Reittier, Sprint-Status |
-| **Optik** | Time Changer, Wetter-Changer, Fullbright, Zoom, Kein Schadenswackeln, Kleines Feuer, Keine Vignette, Eigener Nametag |
+| **PvP** | Fadenkreuz, Ziel-Umriss, Ziel-HUD, Kills und Serie, Kill-Effekte, Krit-Anzeige, Treffer-Sound, Treffer-Partikel, Combo, Reichweite, Totem-Zähler, Ping als Zahl, Item-Ansicht, Schlag-Animation, Leben-Warnung, Rüstungs-Warnung, Auto-GG, Klare Sicht, Scoreboard, Hitboxen |
+| **HUD** | FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Server, Spieltag, Biom, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, Nächster Gegner, Sättigung, Haltbarkeit, Reittier, Sprint-Status, Arbeitsspeicher, Sitzungszeit, Lebenspunkte, Item-Zähler, Lichtlevel |
+| **Optik** | Time Changer, Wetter-Changer, Fullbright, Zoom, Kein Schadenswackeln, Kleines Feuer, Keine Vignette, Kein Kürbisblick, Klares Unterwasser, Fester Blickwinkel, Eigener Nametag |
 | **Leistung** | Weniger Partikel, Entity-Sichtweite, Kisten-Sichtweite, Keine Wolken, Keine Schatten, Keine Abbau-Partikel, Hintergrund-FPS, Menü-FPS |
-| **Spiel** | Auto-Sprint, Schleichen umschalten, Essens-Info, Todespunkt |
+| **Spiel** | Auto-Sprint, Schleichen umschalten, Essens-Info, Todespunkt, Freelook, Chat-Uhrzeit, Keine Hinweisfenster, Haltbarkeit im Tooltip |
 
 Die HUD-Anzeigen schiebst du im HUD-Editor frei herum. Form, Farbe, Rand und Abstand der Boxen sind einstellbar. Texturen suchst und installierst du direkt im Spiel.
 

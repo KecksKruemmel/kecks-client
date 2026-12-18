@@ -2,6 +2,7 @@ package de.keckskruemmel.kecksclient;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import de.keckskruemmel.kecksclient.gui.ClickGui;
+import de.keckskruemmel.kecksclient.gui.Lang;
 import de.keckskruemmel.kecksclient.hud.HudModule;
 import de.keckskruemmel.kecksclient.module.Module;
 import de.keckskruemmel.kecksclient.module.Modules;
@@ -23,16 +24,19 @@ public final class KecksClient implements ClientModInitializer {
 	public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kecksclient", "main"));
 	public static KeyMapping MENU;
 	public static KeyMapping ZOOM;
+	public static KeyMapping FREELOOK;
 
 	@Override
 	public void onInitializeClient() {
 		Modules.load();
 		MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
+		FREELOOK = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
 		ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (MENU.consumeClick()) {
 				if (mc.screen == null) mc.setScreen(new ClickGui());
 			}
+			Lang.refresh();
 			Modules.tick(mc);
 		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -46,7 +50,11 @@ public final class KecksClient implements ClientModInitializer {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay) Modules.AUTO_GG.message(message);
 		});
-		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> Modules.FOOD_INFO.tooltip(stack, lines));
+		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : Modules.CHAT_TIME.stamp(message));
+		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+			Modules.FOOD_INFO.tooltip(stack, lines);
+			Modules.DURABILITY_TIP.tooltip(stack, lines);
+		});
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("kecksclient", "hud"), (graphics, delta) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.options.hideGui || mc.player == null) return;

@@ -1,6 +1,7 @@
 package de.keckskruemmel.kecksclient.hud;
 
 import de.keckskruemmel.kecksclient.gui.Draw;
+import de.keckskruemmel.kecksclient.gui.Lang;
 import de.keckskruemmel.kecksclient.module.Modules;
 import de.keckskruemmel.kecksclient.module.Setting;
 import net.minecraft.client.KeyMapping;
@@ -91,7 +92,7 @@ public final class HudElements {
 			if (nether.value) {
 				boolean inNether = p.level().dimension() == net.minecraft.world.level.Level.NETHER;
 				double f = inNether ? 8 : 0.125;
-				out.add((inNether ? "Oberwelt " : "Nether ") + "X " + format(p.getX() * f) + "  Z " + format(p.getZ() * f));
+				out.add((inNether ? Lang.tr("Oberwelt ") : Lang.tr("Nether ")) + "X " + format(p.getX() * f) + "  Z " + format(p.getZ() * f));
 			}
 			return out;
 		}
@@ -173,7 +174,7 @@ public final class HudElements {
 
 		protected List<String> lines(Minecraft mc) {
 			if (mc.level == null) return List.of();
-			return List.of("Tag " + (mc.level.getDayTime() / 24000L + 1));
+			return List.of(Lang.tr("Tag ") + (mc.level.getDayTime() / 24000L + 1));
 		}
 	}
 

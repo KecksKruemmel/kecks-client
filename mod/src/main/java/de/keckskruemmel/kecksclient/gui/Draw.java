@@ -103,7 +103,7 @@ public final class Draw {
 	}
 
 	public static Component text(String s, boolean pixel) {
-		Component c = Component.literal(s);
+		Component c = Component.literal(Lang.tr(s));
 		return pixel ? c.copy().withStyle(st -> st.withFont(PIXEL)) : c;
 	}
 

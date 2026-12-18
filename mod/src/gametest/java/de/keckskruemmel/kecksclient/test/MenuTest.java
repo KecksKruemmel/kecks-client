@@ -130,6 +130,33 @@ public final class MenuTest implements FabricClientGameTest {
 			context.setScreen(() -> ClickGui.open(Module.Category.PERF, null));
 			context.waitTicks(5);
 			context.takeScreenshot("kecks_menu_perf");
+			for (Module m : Modules.ALL) {
+				if (m.id.equals("memory") || m.id.equals("session") || m.id.equals("health") || m.id.equals("item_count") || m.id.equals("light")) m.setEnabled(true);
+			}
+			Modules.HITBOXES.setEnabled(true);
+			Modules.CHAT_TIME.setEnabled(true);
+			context.setScreen(() -> null);
+			sp.getServer().runCommand("tellraw @a \"Hallo Welt\"");
+			context.waitTicks(30);
+			context.takeScreenshot("kecks_new_hud");
+			context.runOnClient(c -> Modules.HITBOXES.setEnabled(false));
+			Modules.MENU.language.index = 1;
+			context.setScreen(() -> ClickGui.open(Module.Category.HUD, null).search("licht"));
+			context.waitTicks(5);
+			context.takeScreenshot("kecks_menu_search");
+			Modules.MENU.language.index = 2;
+			context.setScreen(() -> ClickGui.open(Module.Category.PVP, Modules.CROSSHAIR));
+			context.waitTicks(10);
+			context.takeScreenshot("kecks_menu_english");
+			Modules.MENU.language.index = 3;
+			context.setScreen(() -> ClickGui.open(Module.Category.GAME, Modules.FREELOOK));
+			context.waitTicks(10);
+			context.takeScreenshot("kecks_menu_french");
+			Modules.MENU.language.index = 5;
+			context.setScreen(() -> ClickGui.open(Module.Category.VISUAL, Modules.NAMETAG));
+			context.waitTicks(10);
+			context.takeScreenshot("kecks_menu_polish");
+			Modules.MENU.language.index = 0;
 			context.setScreen(() -> null);
 		}
 		if (System.getenv("KECKS_SHOWCASE") != null) showcase(context);

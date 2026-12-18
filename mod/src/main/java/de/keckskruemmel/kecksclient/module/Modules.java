@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.keckskruemmel.kecksclient.hud.ExtraHud;
 import de.keckskruemmel.kecksclient.hud.HudElements;
 import de.keckskruemmel.kecksclient.hud.HudModule;
 import de.keckskruemmel.kecksclient.hud.HudStyle;
@@ -53,6 +54,14 @@ public final class Modules {
 	public static final Extras.AutoGg AUTO_GG = new Extras.AutoGg();
 	public static final Extras.ClearView CLEAR_VIEW = new Extras.ClearView();
 	public static final Extras.Scoreboard SCOREBOARD = new Extras.Scoreboard();
+	public static final Tools.Hitboxes HITBOXES = new Tools.Hitboxes();
+	public static final Tools.ChatTime CHAT_TIME = new Tools.ChatTime();
+	public static final Tools.NoToasts NO_TOASTS = new Tools.NoToasts();
+	public static final Tools.NoPumpkin NO_PUMPKIN = new Tools.NoPumpkin();
+	public static final Tools.NoWater NO_WATER = new Tools.NoWater();
+	public static final Tools.FixedFov FIXED_FOV = new Tools.FixedFov();
+	public static final Tools.Freelook FREELOOK = new Tools.Freelook();
+	public static final Tools.DurabilityTip DURABILITY_TIP = new Tools.DurabilityTip();
 
 	public static final List<Module> ALL = List.of(
 		new HudElements.Fps(),
@@ -82,6 +91,11 @@ public final class Modules {
 		new MoreHud.TargetHud(),
 		new MoreHud.Kills(),
 		new MoreHud.SprintStatus(),
+		new ExtraHud.Memory(),
+		new ExtraHud.Session(),
+		new ExtraHud.Health(),
+		new ExtraHud.ItemCount(),
+		new ExtraHud.Light(),
 		CROSSHAIR,
 		TARGET_OUTLINE,
 		PING_NUMBERS,
@@ -98,6 +112,7 @@ public final class Modules {
 		AUTO_GG,
 		CLEAR_VIEW,
 		SCOREBOARD,
+		HITBOXES,
 		new Extras.Combat(),
 		FOOD_INFO,
 		new Extras.DeathPoint(),
@@ -111,6 +126,13 @@ public final class Modules {
 		NO_BREAK_PARTICLES,
 		BLOCK_ENTITY_DISTANCE,
 		NO_VIGNETTE,
+		NO_PUMPKIN,
+		NO_WATER,
+		FIXED_FOV,
+		NO_TOASTS,
+		CHAT_TIME,
+		FREELOOK,
+		DURABILITY_TIP,
 		new Features.AutoSprint(),
 		new Features.ToggleSneak(),
 		ZOOM,

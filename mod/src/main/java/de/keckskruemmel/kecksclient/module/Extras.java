@@ -1,6 +1,7 @@
 package de.keckskruemmel.kecksclient.module;
 
 import de.keckskruemmel.kecksclient.gui.Draw;
+import de.keckskruemmel.kecksclient.gui.Lang;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -64,19 +65,24 @@ public final class Extras {
 		public void draw(GuiGraphics g, Minecraft mc) {
 			if (!mc.options.getCameraType().isFirstPerson() || mc.player == null) return;
 			if (mc.gameMode != null && mc.gameMode.getPlayerMode() == GameType.SPECTATOR && mc.crosshairPickEntity == null) return;
-			int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
-			int c = target.value && mc.crosshairPickEntity instanceof LivingEntity ? 0xFFFF4040 : color(color);
+			boolean hostile = target.value && mc.crosshairPickEntity instanceof LivingEntity;
+			drawAt(g, g.guiWidth() / 2, g.guiHeight() / 2, hostile, cooldown.value ? mc.player.getAttackStrengthScale(0) : 1);
+		}
+
+		public int previewSize() {
+			return (int) (size.value + gap.value) * 2 + 14 + (cooldown.value ? 8 : 0);
+		}
+
+		public void drawAt(GuiGraphics g, int cx, int cy, boolean hostile, float strength) {
+			int c = hostile ? 0xFFFF4040 : color(color);
 			int s = (int) size.value, gp = (int) gap.value, t = (int) thickness.value;
 			int lo = -(t / 2), hi = lo + t;
 			if (outline.value) shape(g, cx, cy, s, gp, lo - 1, hi + 1, 0xC0000000, true);
 			shape(g, cx, cy, s, gp, lo, hi, c, false);
-			if (cooldown.value) {
-				float strength = mc.player.getAttackStrengthScale(0);
-				if (strength < 1) {
-					int w = 16, x = cx - w / 2, y = cy + s + gp + 4;
-					g.fill(x, y, x + w, y + 2, 0x90000000);
-					g.fill(x, y, x + Math.round(w * strength), y + 2, c);
-				}
+			if (cooldown.value && strength < 1) {
+				int w = 16, x = cx - w / 2, y = cy + s + gp + 4;
+				g.fill(x, y, x + w, y + 2, 0x90000000);
+				g.fill(x, y, x + Math.round(w * strength), y + 2, c);
 			}
 		}
 
@@ -141,7 +147,7 @@ public final class Extras {
 			String name = p.getGameProfile().name();
 			int n = POPS.merge(name, 1, Integer::sum);
 			Minecraft mc = Minecraft.getInstance();
-			if (chat.value && mc.player != null) mc.player.displayClientMessage(Component.literal(name + " hat ein Totem verbraucht (" + n + ")").withStyle(ChatFormatting.GOLD), false);
+			if (chat.value && mc.player != null) mc.player.displayClientMessage(Component.literal(name + Lang.tr(" hat ein Totem verbraucht (") + n + ")").withStyle(ChatFormatting.GOLD), false);
 		}
 
 		public void tick(Minecraft mc) {
@@ -215,7 +221,7 @@ public final class Extras {
 			FoodProperties food = stack.get(DataComponents.FOOD);
 			if (food == null) return;
 			String sat = String.format(Locale.GERMANY, "%.1f", food.saturation());
-			lines.add(Component.literal("+" + food.nutrition() + " Hunger, +" + sat + " Sättigung").withStyle(ChatFormatting.GOLD));
+			lines.add(Component.literal("+" + food.nutrition() + Lang.tr(" Hunger, +") + sat + Lang.tr(" Sättigung")).withStyle(ChatFormatting.GOLD));
 		}
 	}
 
@@ -232,7 +238,7 @@ public final class Extras {
 			if (now && !dead) {
 				BlockPos p = mc.player.blockPosition();
 				String where = mc.player.level().dimension().identifier().getPath().replace('_', ' ');
-				mc.player.displayClientMessage(Component.literal("Gestorben bei " + p.getX() + " " + p.getY() + " " + p.getZ() + " (" + where + ")").withStyle(ChatFormatting.RED), false);
+				mc.player.displayClientMessage(Component.literal(Lang.tr("Gestorben bei ") + p.getX() + " " + p.getY() + " " + p.getZ() + " (" + where + ")").withStyle(ChatFormatting.RED), false);
 			}
 			dead = now;
 		}
@@ -381,7 +387,7 @@ public final class Extras {
 				boolean low = s.isDamageableItem() && (s.getMaxDamage() - s.getDamageValue()) * 100 < s.getMaxDamage() * percent.value;
 				if (low && !warned[i]) {
 					int left = (int) Math.ceil((s.getMaxDamage() - s.getDamageValue()) * 100.0 / s.getMaxDamage());
-					mc.gui.setOverlayMessage(Component.literal(NAMES[i] + " fast kaputt, " + left + " %").withStyle(ChatFormatting.RED), false);
+					mc.gui.setOverlayMessage(Component.literal(NAMES[i] + Lang.tr(" fast kaputt, ") + left + " %").withStyle(ChatFormatting.RED), false);
 					mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 0.6f, 0.8f));
 				}
 				warned[i] = low;

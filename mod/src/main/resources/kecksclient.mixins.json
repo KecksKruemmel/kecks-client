@@ -3,8 +3,10 @@
   "package": "de.keckskruemmel.kecksclient.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractClientPlayerMixin",
     "AvatarRendererMixin",
     "BlockEntityRenderDispatcherMixin",
+    "CameraMixin",
     "ClientLevelMixin",
     "ClientLevelDataMixin",
     "ClientPacketListenerMixin",
@@ -23,7 +25,8 @@
     "OptionsMixin",
     "ParticleEngineMixin",
     "PlayerTabOverlayMixin",
-    "ScreenEffectRendererMixin"
+    "ScreenEffectRendererMixin",
+    "ToastManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

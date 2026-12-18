@@ -5,6 +5,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,5 +30,10 @@ public abstract class GuiMixin {
 		if (!Modules.CROSSHAIR.enabled) return;
 		ci.cancel();
 		Modules.CROSSHAIR.draw(g, Minecraft.getInstance());
+	}
+
+	@Inject(method = "renderTextureOverlay", at = @At("HEAD"), cancellable = true)
+	private void kecksclient$noPumpkin(GuiGraphics g, Identifier texture, float alpha, CallbackInfo ci) {
+		if (Modules.NO_PUMPKIN.enabled && texture.getPath().contains("pumpkinblur")) ci.cancel();
 	}
 }

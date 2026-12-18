@@ -58,7 +58,7 @@ public abstract class Setting {
 
 		public String text() {
 			String n = step >= 1 ? String.valueOf((long) value) : String.format(java.util.Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
-			return n.replace('.', ',') + unit;
+			return n.replace('.', ',') + de.keckskruemmel.kecksclient.gui.Lang.tr(unit);
 		}
 
 		public JsonElement save() {

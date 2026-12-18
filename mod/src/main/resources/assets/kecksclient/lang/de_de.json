@@ -1,5 +1,6 @@
 {
   "key.category.kecksclient.main": "Kecks Client",
   "key.kecksclient.menu": "Menü öffnen",
-  "key.kecksclient.zoom": "Zoom"
+  "key.kecksclient.zoom": "Zoom",
+  "key.kecksclient.freelook": "Freelook"
 }

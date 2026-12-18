@@ -6,17 +6,20 @@ import de.keckskruemmel.kecksclient.module.Modules;
 import de.keckskruemmel.kecksclient.module.Setting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class ClickGui extends Screen {
 	private static final int SIDE_W = 120;
 	private static final int ROW_H = 28;
 	private static final int SET_H = 18;
+	private static final int PREVIEW_H = 72;
 
 	private static Module.Category category = Module.Category.HUD;
 	private static Module expanded;
@@ -27,6 +30,7 @@ public final class ClickGui extends Screen {
 
 	private final List<Hit> hits = new ArrayList<>();
 	private final long opened = System.currentTimeMillis();
+	private String query = "";
 	private Setting.Number dragging;
 	private int dragX;
 	private int x0, y0, w, h;
@@ -40,6 +44,11 @@ public final class ClickGui extends Screen {
 		expanded = expand;
 		scroll = 0;
 		return new ClickGui();
+	}
+
+	public ClickGui search(String text) {
+		query = text;
+		return this;
 	}
 
 	@Override
@@ -59,6 +68,7 @@ public final class ClickGui extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
 		super.render(g, mouseX, mouseY, partial);
+		Lang.refresh();
 		hits.clear();
 		w = Math.min(width - 24, 470);
 		h = Math.min(height - 24, 290);
@@ -117,24 +127,74 @@ public final class ClickGui extends Screen {
 		Draw.string(g, "by Kecks_Krümmel", x0 + 10, y0 + h - 18, Draw.MUTED());
 	}
 
+	private List<Module> visible() {
+		String q = query.trim().toLowerCase(Locale.ROOT);
+		if (q.isEmpty()) return Modules.ALL.stream().filter(m -> m.category == category).toList();
+		return Modules.ALL.stream().filter(m -> matches(m.name, q) || matches(m.description, q) || matches(m.category.title, q)).toList();
+	}
+
+	private String fit(String text, int width) {
+		if (font.width(text) <= width) return text;
+		String cut = font.plainSubstrByWidth(text, width - font.width("…"));
+		int space = cut.lastIndexOf(' ');
+		if (space > cut.length() * 2 / 3) cut = cut.substring(0, space);
+		return cut.stripTrailing() + "…";
+	}
+
+	private static boolean matches(String text, String q) {
+		return Lang.tr(text).toLowerCase(Locale.ROOT).contains(q) || text.toLowerCase(Locale.ROOT).contains(q);
+	}
+
+	private int extra(Module m) {
+		return m == Modules.CROSSHAIR ? PREVIEW_H + 4 : 0;
+	}
+
+	private void search(GuiGraphics g, int x, int y, int sw, int mx, int my) {
+		boolean hot = Draw.inside(mx, my, x, y, sw, 16);
+		Draw.box(g, x, y, sw, 16, hot || !query.isEmpty() ? Draw.ROW_HOT() : Draw.ROW());
+		boolean caret = (System.currentTimeMillis() / 500) % 2 == 0;
+		if (query.isEmpty()) {
+			Draw.string(g, "Suchen", x + 8, y + 4, Draw.MUTED());
+		} else {
+			String shown = query;
+			while (shown.length() > 1 && Draw.width(shown) > sw - 28) shown = shown.substring(1);
+			Draw.string(g, shown, x + 8, y + 4, Draw.TEXT());
+			int cxr = x + sw - 12;
+			Draw.string(g, "x", cxr, y + 4, hot && mx > cxr - 4 ? Draw.TEXT() : Draw.MUTED());
+			hits.add(new Hit(cxr - 4, y, 16, 16, () -> query = "", null));
+			if (caret) g.fill(x + 9 + Draw.width(shown), y + 3, x + 10 + Draw.width(shown), y + 13, Draw.accent());
+			return;
+		}
+		if (caret) g.fill(x + 8 - 1, y + 3, x + 8, y + 13, Draw.accent());
+	}
+
 	private void content(GuiGraphics g, int mx, int my) {
 		int cx = x0 + SIDE_W + 10, cw = w - SIDE_W - 20;
-		List<Module> list = Modules.ALL.stream().filter(m -> m.category == category).toList();
-		title(g, category.title, cx, y0 + 13, Draw.TEXT());
+		List<Module> list = visible();
+		boolean searching = !query.isBlank();
+		int sw = Math.min(150, cw / 2);
+		String head = searching ? "Suche" : category.title;
+		title(g, head, cx, y0 + 13, Draw.TEXT());
 		long on = list.stream().filter(m -> m.toggleable && m.enabled).count();
 		long total = list.stream().filter(m -> m.toggleable).count();
-		if (total > 0) {
-			String count = on + " von " + total + " an";
-			Draw.string(g, count, cx + cw - Draw.width(count), y0 + 13, Draw.MUTED());
+		int hw = Draw.width(head, Modules.MENU.pixelTitles.value);
+		if (searching) {
+			String count = Lang.tr("{0} Treffer", list.size());
+			Draw.string(g, count, cx + hw + 8, y0 + 13, Draw.MUTED());
+		} else if (total > 0) {
+			String count = Lang.tr("{0} von {1} an", on, total);
+			if (hw + 16 + Draw.width(count) < cw - sw) Draw.string(g, count, cx + hw + 8, y0 + 13, Draw.MUTED());
 		}
+		search(g, cx + cw - sw, y0 + 8, sw, mx, my);
 		int top = y0 + 32, bottom = y0 + h - 8;
 		int full = 0;
-		for (Module m : list) full += ROW_H + 4 + (m == expanded ? m.settings.size() * SET_H + 4 : 0);
+		for (Module m : list) full += ROW_H + 4 + (m == expanded ? m.settings.size() * SET_H + 4 + extra(m) : 0);
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, full - (bottom - top))));
+		if (list.isEmpty()) Draw.string(g, "Nichts gefunden", cx + 9, top + 8, Draw.MUTED());
 		g.enableScissor(cx, top, cx + cw, bottom);
 		int y = top - (int) scroll;
 		for (Module m : list) {
-			y = module(g, m, cx, y, cw, mx, my, top, bottom);
+			y = module(g, m, cx, y, cw, mx, my, top, bottom, searching);
 		}
 		g.disableScissor();
 		if (full > bottom - top) {
@@ -148,14 +208,17 @@ public final class ClickGui extends Screen {
 		return y + hh > top && y < bottom;
 	}
 
-	private int module(GuiGraphics g, Module m, int x, int y, int cw, int mx, int my, int top, int bottom) {
+	private int module(GuiGraphics g, Module m, int x, int y, int cw, int mx, int my, int top, int bottom, boolean tag) {
 		boolean open = m == expanded;
-		int hh = ROW_H + (open ? m.settings.size() * SET_H + 4 : 0);
+		int hh = ROW_H + (open ? m.settings.size() * SET_H + 4 + extra(m) : 0);
 		boolean hot = Draw.inside(mx, my, x, y, cw, ROW_H) && my >= top && my < bottom;
 		Draw.box(g, x, y, cw, hh, hot ? Draw.ROW_HOT() : Draw.ROW());
 		Draw.string(g, m.name, x + 9, y + 6, m.enabled || !m.toggleable ? Draw.TEXT() : Draw.MUTED());
-		String desc = font.plainSubstrByWidth(m.description, cw - 70);
+		if (tag) Draw.string(g, m.category.title, x + 15 + Draw.width(m.name), y + 6, Draw.MUTED());
+		String full = Lang.tr(m.description);
+		String desc = fit(full, cw - 70);
 		Draw.string(g, desc, x + 9, y + 17, Draw.MUTED());
+		if (hot && desc.length() < full.length()) g.setTooltipForNextFrame(font, font.split(Component.literal(full), 220), mx, my);
 		int right = x + cw - 8;
 		if (m.toggleable) {
 			Draw.toggle(g, right - 20, y + 9, m.enabled);
@@ -172,12 +235,31 @@ public final class ClickGui extends Screen {
 		if (open) {
 			int sy = y + ROW_H;
 			g.fill(x + 8, sy - 1, x + cw - 8, sy, Draw.LINE());
+			if (m == Modules.CROSSHAIR) {
+				preview(g, x + 14, sy + 3, cw - 28);
+				sy += extra(m);
+			}
 			for (Setting s : m.settings) {
 				if (visible(sy, SET_H, top, bottom)) setting(g, s, x + 14, sy + 2, cw - 22, mx, my);
 				sy += SET_H;
 			}
 		}
 		return y + hh + 4;
+	}
+
+	private void preview(GuiGraphics g, int x, int y, int pw) {
+		int half = pw / 2;
+		g.fillGradient(x, y, x + half - 1, y + PREVIEW_H, 0xFF8FB4DA, 0xFF6F9B5A);
+		g.fillGradient(x + half + 1, y, x + pw, y + PREVIEW_H, 0xFF3C5A38, 0xFF22331F);
+		int cy = y + 30, lx = x + half / 2, rx = x + half + 1 + (pw - half - 1) / 2;
+		g.fill(rx - 9, cy - 18, rx + 9, cy + 6, 0xFF4F7F43);
+		g.fill(rx - 7, cy - 12, rx - 3, cy - 8, 0xFF161616);
+		g.fill(rx + 3, cy - 12, rx + 7, cy - 8, 0xFF161616);
+		g.fill(rx - 4, cy - 3, rx + 4, cy, 0xFF2E4A28);
+		Modules.CROSSHAIR.drawAt(g, lx, cy, false, 0.6f);
+		Modules.CROSSHAIR.drawAt(g, rx, cy, Modules.CROSSHAIR.target.value, 0.6f);
+		Draw.string(g, "Normal", x + 5, y + PREVIEW_H - 12, 0xFFFFFFFF, Modules.MENU.pixelAll.value, true);
+		Draw.string(g, "Auf Gegnern", x + half + 6, y + PREVIEW_H - 12, 0xFFFFFFFF, Modules.MENU.pixelAll.value, true);
 	}
 
 	private void chevron(GuiGraphics g, int x, int y, boolean open, boolean hot) {
@@ -278,8 +360,27 @@ public final class ClickGui extends Screen {
 	}
 
 	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (!Character.isISOControl(event.codepoint()) && query.length() < 24) {
+			query += event.codepointAsString();
+			scroll = 0;
+			return true;
+		}
+		return super.charTyped(event);
+	}
+
+	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (KecksClient.MENU.matches(event)) {
+		if (event.key() == 259 && !query.isEmpty()) {
+			query = query.substring(0, query.length() - 1);
+			scroll = 0;
+			return true;
+		}
+		if (event.key() == 256 && !query.isEmpty()) {
+			query = "";
+			return true;
+		}
+		if (KecksClient.MENU.matches(event) && query.isEmpty()) {
 			onClose();
 			return true;
 		}

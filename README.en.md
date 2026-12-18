@@ -17,7 +17,7 @@
 
 <p align="center">
   Minecraft launcher for Windows, written in Rust.<br>
-  Opens instantly and comes with its own mod: 63 modules for PvP, HUD and performance.<br>
+  Opens instantly and comes with its own mod: 76 modules for PvP, HUD and performance.<br>
   <sub><a href="README.md">Deutsch</a> | <b>English</b></sub>
 </p>
 
@@ -40,11 +40,11 @@
   </tr>
 </table>
 
-The app is in German for now.
+The launcher is in German for now. The in-game menu comes in German, English, French, Spanish, Polish and Turkish.
 
 ## In game
 
-**Right Shift** opens the menu. Every module can be toggled on its own and configured right next to it.
+**Right Shift** opens the menu. Every module can be toggled on its own and configured right next to it. The search box at the top finds modules across all areas, and the crosshair has a live preview.
 
 <p align="center">
   <img src="docs/ingame-pvp.jpg" alt="PvP with target HUD" width="49%">
@@ -53,11 +53,11 @@ The app is in German for now.
 
 | Area | Modules |
 | --- | --- |
-| **PvP** | Crosshair, target outline, target HUD, kills and streak, kill effects, crit indicator, hit sound, hit particles, combo, reach, totem pops, ping as a number, item view, swing speed, low health warning, armor warning, auto GG, clear view, scoreboard |
-| **HUD** | FPS, CPS, coordinates, direction, keystrokes, armor, ping, clock, speed, server, day, biome, effects, cooldowns, supplies, bow charge, nearest player, saturation, durability, mount, sprint status |
-| **Visuals** | Time changer, weather changer, fullbright, zoom, no hurt cam, low fire, no vignette, own name tag |
+| **PvP** | Crosshair, target outline, target HUD, kills and streak, kill effects, crit indicator, hit sound, hit particles, combo, reach, totem pops, ping as a number, item view, swing speed, low health warning, armor warning, auto GG, clear view, scoreboard, hitboxes |
+| **HUD** | FPS, CPS, coordinates, direction, keystrokes, armor, ping, clock, speed, server, day, biome, effects, cooldowns, supplies, bow charge, nearest player, saturation, durability, mount, sprint status, memory, session time, health, item counter, light level |
+| **Visuals** | Time changer, weather changer, fullbright, zoom, no hurt cam, low fire, no vignette, no pumpkin overlay, clear underwater, fixed FOV, own name tag |
 | **Performance** | Fewer particles, entity render distance, block entity render distance, no clouds, no shadows, no break particles, background FPS, menu FPS |
-| **Game** | Auto sprint, toggle sneak, food info, death point |
+| **Game** | Auto sprint, toggle sneak, food info, death point, freelook, chat timestamps, no toasts, durability tooltip |
 
 Move the HUD around in the HUD editor. Box shape, color, border and padding are adjustable. Resource packs can be searched and installed without leaving the game.
 

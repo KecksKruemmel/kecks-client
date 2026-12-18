@@ -124,6 +124,7 @@ public final class Features {
 		public final Setting.Bool dim = add(new Setting.Bool("dim", "Hintergrund abdunkeln", true));
 		public final Setting.Bool pixelTitles = add(new Setting.Bool("pixel_titles", "Überschriften in Kecks-Pixel", true));
 		public final Setting.Bool pixelAll = add(new Setting.Bool("pixel_all", "Alles in Kecks-Pixel", false));
+		public final Setting.Choice language = add(new Setting.Choice("language", "Sprache", 0, "Automatisch", "Deutsch", "English", "Français", "Español", "Polski", "Türkçe"));
 		public final Setting.Bool animate = add(new Setting.Bool("animate", "Weich einblenden", true));
 
 		public Menu() {
