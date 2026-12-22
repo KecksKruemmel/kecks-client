@@ -26,22 +26,9 @@
 
 <br>
 
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <h3>Sofort da</h3>
-      Der Launcher öffnet in unter einer Sekunde. Java, Fabric und der Kecks-Mod richten sich von selbst ein.
-    </td>
-    <td width="33%" valign="top">
-      <h3>Gebaut für PvP</h3>
-      Ziel-HUD, Kill-Effekte, Krit-Anzeige, eigenes Fadenkreuz und mehr. Alles selbst geschrieben, keine fremden Mods. Das Menü gibt es auf Deutsch, Englisch, Französisch, Spanisch, Polnisch und Türkisch.
-    </td>
-    <td width="33%" valign="top">
-      <h3>Offen und sauber</h3>
-      Open Source, keine Telemetrie, kein Konto bei uns. Dein Microsoft-Token bleibt verschlüsselt auf deinem PC.
-    </td>
-  </tr>
-</table>
+* Der Launcher öffnet in unter einer Sekunde. Java, Fabric und der Kecks-Mod richten sich von selbst ein.
+* Für PvP gibt es Ziel-HUD, Kill-Effekte, Krit-Anzeige, eigenes Fadenkreuz und mehr. Das ist alles selbst geschrieben. Das Menü gibt es auf Deutsch, Englisch, Französisch, Spanisch, Polnisch und Türkisch.
+* Der Quellcode ist offen und es werden keine Nutzungsdaten gesendet. Dein Microsoft-Token bleibt verschlüsselt auf deinem PC.
 
 ## Im Spiel
 

@@ -26,22 +26,9 @@
 
 <br>
 
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <h3>Instant</h3>
-      The launcher opens in under a second. Java, Fabric and the Kecks mod set themselves up.
-    </td>
-    <td width="33%" valign="top">
-      <h3>Made for PvP</h3>
-      Target HUD, kill effects, crit indicator, custom crosshair and more. All written from scratch, no third party mods.
-    </td>
-    <td width="33%" valign="top">
-      <h3>Open and clean</h3>
-      Open source, no telemetry, no account with us. Your Microsoft token stays encrypted on your PC.
-    </td>
-  </tr>
-</table>
+* The launcher opens in under a second. Java, Fabric and the Kecks mod set themselves up.
+* For PvP there is a target HUD, kill effects, crit indicator, custom crosshair and more. It is all written from scratch.
+* The source is open and no usage data is sent. Your Microsoft token stays encrypted on your PC.
 
 The launcher is in German for now. The in-game menu comes in German, English, French, Spanish, Polish and Turkish.
 
