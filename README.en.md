@@ -1,18 +1,21 @@
 <p align="center">
-  <img src="docs/banner.jpg" alt="Kecks Client" width="900">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/banner-still.webp">
+  <img src="docs/brand/banner.webp" width="100%" alt="Kecks Client">
+</picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest"><img src="https://img.shields.io/github/v/release/KecksKruemmel/kecks-client?style=flat-square&color=e8a95b&labelColor=17110d&label=Version" alt="Version"></a>
-  <a href="https://github.com/KecksKruemmel/kecks-client/releases"><img src="https://img.shields.io/github/downloads/KecksKruemmel/kecks-client/total?style=flat-square&color=e8a95b&labelColor=17110d&label=Downloads" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-e8a95b?style=flat-square&labelColor=17110d" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/Minecraft-1.21.11-e8a95b?style=flat-square&labelColor=17110d" alt="Minecraft 1.21.11">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-e8a95b?style=flat-square&labelColor=17110d" alt="MIT"></a>
-  <a href="https://discord.gg/bPB3p9ranD"><img src="https://img.shields.io/badge/Discord-Support-e8a95b?style=flat-square&labelColor=17110d&logo=discord&logoColor=f5eadb" alt="Discord"></a>
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest"><img src="https://img.shields.io/github/v/release/KecksKruemmel/kecks-client?label=Version&style=flat-square&labelColor=0c0b10&logoColor=white&color=f59a10" alt="Version"></a>
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases"><img src="https://img.shields.io/github/downloads/KecksKruemmel/kecks-client/total?label=Downloads&style=flat-square&labelColor=0c0b10&logoColor=white&color=f59a10" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Minecraft-1.21.11-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="Minecraft 1.21.11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="MIT"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest/download/KecksClient-Setup.exe"><img src="https://img.shields.io/badge/Download-KecksClient--Setup.exe-e8a95b?style=for-the-badge&labelColor=17110d" alt="Download"></a>
+  <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest/download/KecksClient-Setup.exe"><img src="docs/brand/dl_gold_en.webp" height="46" alt="Download Kecks Client"></a>
+  <a href="https://discord.gg/bPB3p9ranD"><img src="docs/brand/discord.webp" height="46" alt="Discord"></a>
 </p>
 
 <p align="center">
