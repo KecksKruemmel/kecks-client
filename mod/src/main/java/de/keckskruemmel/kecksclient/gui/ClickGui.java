@@ -91,7 +91,7 @@ public final class ClickGui extends Screen {
 		title(g, "Client", x0 + 33 + Draw.width("Kecks", Modules.MENU.pixelTitles.value), y0 + 14, Draw.accent());
 		int by = y0 + h - 44;
 		Module.Category[] cats = Module.Category.values();
-		int step = Math.max(14, Math.min(20, (by - 10 - (y0 + 40)) / (cats.length + 1)));
+		int step = Math.max(14, Math.min(20, (by - 10 - (y0 + 40)) / (cats.length + 3)));
 		int box = step - 2, text = (box - 8) / 2 + 1;
 		int y = y0 + 40;
 		for (Module.Category c : cats) {
@@ -118,6 +118,16 @@ public final class ClickGui extends Screen {
 		if (packHot) Draw.box(g, x0 + 6, y, SIDE_W - 12, box, Draw.ROW());
 		Draw.string(g, "Texturen", x0 + 14, y + text, packHot ? Draw.TEXT() : Draw.MUTED());
 		hits.add(new Hit(x0 + 6, y, SIDE_W - 12, box, () -> minecraft.setScreen(new PackScreen(this)), null));
+		y += step;
+		boolean cosHot = Draw.inside(mx, my, x0 + 6, y, SIDE_W - 12, box);
+		if (cosHot) Draw.box(g, x0 + 6, y, SIDE_W - 12, box, Draw.ROW());
+		Draw.string(g, "Kosmetik", x0 + 14, y + text, cosHot ? Draw.TEXT() : Draw.MUTED());
+		hits.add(new Hit(x0 + 6, y, SIDE_W - 12, box, () -> minecraft.setScreen(new CosmeticsScreen(this)), null));
+		y += step;
+		boolean profHot = Draw.inside(mx, my, x0 + 6, y, SIDE_W - 12, box);
+		if (profHot) Draw.box(g, x0 + 6, y, SIDE_W - 12, box, Draw.ROW());
+		Draw.string(g, "Profile", x0 + 14, y + text, profHot ? Draw.TEXT() : Draw.MUTED());
+		hits.add(new Hit(x0 + 6, y, SIDE_W - 12, box, () -> minecraft.setScreen(new ProfilesScreen(this)), null));
 		boolean hot = Draw.inside(mx, my, x0 + 8, by, SIDE_W - 16, 18);
 		Draw.box(g, x0 + 8, by, SIDE_W - 16, 18, Draw.accent());
 		if (hot) Draw.box(g, x0 + 8, by, SIDE_W - 16, 18, 0x33FFFFFF);

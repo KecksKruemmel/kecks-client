@@ -1,0 +1,23 @@
+# Rewrites applied to every line of 26.x builds
+\bGuiGraphics\b ==> GuiGraphicsExtractor
+\.drawString\( ==> .text(
+\.renderItemDecorations\( ==> .itemDecorations(
+\.renderItem\( ==> .item(
+\.renderOutline\( ==> .outline(
+public void render\(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial\) ==> public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial)
+public void renderBackground\(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial\) ==> public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial)
+super\.render\(g, mouseX, mouseY, partial\) ==> super.extractRenderState(g, mouseX, mouseY, partial)
+net\.fabricmc\.fabric\.api\.client\.keybinding\.v1\.KeyBindingHelper ==> net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
+KeyBindingHelper\.registerKeyBinding ==> KeyMappingHelper.registerKeyMapping
+net\.minecraft\.client\.renderer\.state\.CameraRenderState ==> net.minecraft.client.renderer.state.level.CameraRenderState
+RenderTypes\.entityCutoutNoCull ==> RenderTypes.entityCutout
+RenderTypes::entityCutoutNoCull ==> RenderTypes::entityCutout
+displayClientMessage\(([^;]*), true\) ==> sendOverlayMessage($1)
+displayClientMessage\(([^;]*), false\) ==> sendSystemMessage($1)
+\.getDayTime\(\) ==> .getOverworldClockTime()
+"renderVignette" ==> "extractVignette"
+"renderCrosshair" ==> "extractCrosshair"
+"renderTextureOverlay" ==> "extractTextureOverlay"
+"renderPingIcon" ==> "extractPingIcon"
+"getCloudsType" ==> "getCloudStatus"
+net/minecraft/client/renderer/state/CameraRenderState ==> net/minecraft/client/renderer/state/level/CameraRenderState

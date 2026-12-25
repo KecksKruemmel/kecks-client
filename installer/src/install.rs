@@ -1,4 +1,5 @@
 use std::ffi::OsStr;
+use crate::lang::tr;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -49,20 +50,20 @@ pub fn is_installed() -> bool {
 
 pub fn install(payload: &[u8], opts: &Options) -> Result<PathBuf, String> {
     let dir = install_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Ordner anlegen fehlgeschlagen: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tf!("Ordner anlegen fehlgeschlagen: {e}"; e = e))?;
     let exe = dir.join(EXE);
     let tmp = dir.join("KecksClient.exe.new");
-    std::fs::write(&tmp, payload).map_err(|e| format!("Schreiben fehlgeschlagen: {e}"))?;
+    std::fs::write(&tmp, payload).map_err(|e| tf!("Schreiben fehlgeschlagen: {e}"; e = e))?;
     if std::fs::rename(&tmp, &exe).is_err() {
         let _ = std::fs::remove_file(&tmp);
-        return Err("Kecks Client läuft noch. Bitte schließen und erneut versuchen.".into());
+        return Err(tr("Kecks Client läuft noch. Bitte schließen und erneut versuchen.").into());
     }
 
     let uninstaller = dir.join("uninstall.exe");
     if let Ok(me) = std::env::current_exe()
         && !same_file(&me, &uninstaller)
     {
-        std::fs::copy(&me, &uninstaller).map_err(|e| format!("Deinstallation anlegen fehlgeschlagen: {e}"))?;
+        std::fs::copy(&me, &uninstaller).map_err(|e| tf!("Deinstallation anlegen fehlgeschlagen: {e}"; e = e))?;
     }
 
     unsafe {
@@ -120,16 +121,13 @@ pub fn uninstall(remove_data: bool) -> Result<(), String> {
 
     let dir = install_dir();
     if std::fs::remove_file(dir.join(EXE)).is_err() && dir.join(EXE).exists() {
-        return Err("Kecks Client läuft noch. Bitte schließen und erneut versuchen.".into());
+        return Err(tr("Kecks Client läuft noch. Bitte schließen und erneut versuchen.").into());
     }
     if remove_data {
         let _ = std::fs::remove_dir_all(data_dir());
     }
     let _ = std::process::Command::new("cmd.exe")
-        .raw_arg(format!(
-            "/C ping 127.0.0.1 -n 3 > nul & rmdir /S /Q \"{}\"",
-            dir.display()
-        ))
+        .raw_arg(tf!("/C ping 127.0.0.1 -n 3 > nul & rmdir /S /Q \"{}\"", dir.display()))
         .creation_flags(0x0800_0000 | 0x0000_0008)
         .spawn();
     Ok(())
@@ -154,15 +152,15 @@ fn known_folder(id: &GUID) -> Option<PathBuf> {
 fn shortcut(target: &Path, dir: &Path, lnk: &Path) -> Result<(), String> {
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
-            .map_err(|e| format!("Verknüpfung: {e}"))?;
+            .map_err(|e| tf!("Verknüpfung: {e}"; e = e))?;
         let target_h = HSTRING::from(target.as_os_str());
         let _ = link.SetPath(&target_h);
         let _ = link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()));
         let _ = link.SetDescription(&HSTRING::from("Minecraft-Launcher"));
         let _ = link.SetIconLocation(&target_h, 0);
-        let file: IPersistFile = link.cast().map_err(|e| format!("Verknüpfung: {e}"))?;
+        let file: IPersistFile = link.cast().map_err(|e| tf!("Verknüpfung: {e}"; e = e))?;
         file.Save(&HSTRING::from(lnk.as_os_str()), true)
-            .map_err(|e| format!("Verknüpfung speichern: {e}"))
+            .map_err(|e| tf!("Verknüpfung speichern: {e}"; e = e))
     }
 }
 

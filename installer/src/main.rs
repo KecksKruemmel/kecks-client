@@ -1,6 +1,11 @@
 #![windows_subsystem = "windows"]
 
 #[allow(dead_code)]
+#[macro_use]
+#[path = "../../src/lang.rs"]
+mod lang;
+
+#[allow(dead_code)]
 #[path = "../../src/theme.rs"]
 mod theme;
 
@@ -17,6 +22,7 @@ mod store {
 }
 
 use std::path::PathBuf;
+use crate::lang::tr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -40,6 +46,7 @@ struct Setup {
 }
 
 fn main() -> eframe::Result {
+    lang::set("auto");
     let args: Vec<String> = std::env::args().collect();
     let uninstall = args.iter().any(|a| a == "--uninstall");
     if args.iter().any(|a| a == "--silent") {
@@ -53,7 +60,7 @@ fn main() -> eframe::Result {
     let shot = std::env::var("KECKSCLIENT_SETUP_SHOT").ok().map(|p| (PathBuf::from(p), 0, Arc::new(AtomicBool::new(false))));
     let icon = egui::IconData { rgba: include_bytes!("../../assets/icon64.rgba").to_vec(), width: 64, height: 64 };
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title(if uninstall { "Kecks Client entfernen" } else { "Kecks Client Setup" })
+        .with_title(if uninstall { tr("Kecks Client entfernen") } else { tr("Kecks Client Setup") })
         .with_icon(icon)
         .with_inner_size([520.0, 430.0])
         .with_resizable(false)
@@ -63,7 +70,7 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
-        "Kecks Client Setup",
+        tr("Kecks Client Setup"),
         options,
         Box::new(move |cc| {
             let look = store::Settings { theme: "keks".into(), accent: None, zoom: 1.0, animations: true, pixel_titles: true };
@@ -92,29 +99,29 @@ impl Setup {
 
     fn ask(&mut self, ui: &mut egui::Ui) {
         if self.uninstall {
-            Self::header(ui, "Entfernen", "Kecks Client wird von diesem PC gelöscht.");
+            Self::header(ui, tr("Entfernen"), tr("Kecks Client wird von diesem PC gelöscht."));
             ui.add_space(18.0);
             theme::card().show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                theme::toggle_setting(ui, "Auch meine Daten löschen", "Instanzen, Welten, Screenshots und Einstellungen. Aus lassen, wenn du später neu installierst.", &mut self.remove_data);
+                theme::toggle_setting(ui, tr("Auch meine Daten löschen"), tr("Instanzen, Welten, Screenshots und Einstellungen. Aus lassen, wenn du später neu installierst."), &mut self.remove_data);
             });
             ui.add_space(18.0);
-            if theme::button(ui, "Entfernen", vec2(ui.available_width(), 46.0), true).clicked() {
+            if theme::button(ui, tr("Entfernen"), vec2(ui.available_width(), 46.0), true).clicked() {
                 self.stage = Stage::Done(install::uninstall(self.remove_data));
             }
             return;
         }
-        let sub = if self.update { format!("Update auf Version {}", install::VERSION) } else { format!("Version {}, ohne Adminrechte", install::VERSION) };
+        let sub = if self.update { tf!("Update auf Version {}", install::VERSION) } else { tf!("Version {}, ohne Adminrechte", install::VERSION) };
         Self::header(ui, "Kecks Client", &sub);
         ui.add_space(18.0);
         theme::card().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            theme::toggle_setting(ui, "Im Startmenü", "", &mut self.opts.start_menu);
-            theme::toggle_setting(ui, "Auf dem Desktop", "", &mut self.opts.desktop);
-            theme::toggle_setting(ui, "Danach starten", "", &mut self.opts.launch);
+            theme::toggle_setting(ui, tr("Im Startmenü"), "", &mut self.opts.start_menu);
+            theme::toggle_setting(ui, tr("Auf dem Desktop"), "", &mut self.opts.desktop);
+            theme::toggle_setting(ui, tr("Danach starten"), "", &mut self.opts.launch);
         });
         ui.add_space(18.0);
-        let label = if self.update { "Aktualisieren" } else { "Installieren" };
+        let label = if self.update { tr("Aktualisieren") } else { tr("Installieren") };
         if theme::button(ui, label, vec2(ui.available_width(), 46.0), true).clicked() {
             let result = install::install(PAYLOAD, &self.opts).map(|_| ());
             if result.is_ok() && self.opts.launch {
@@ -124,33 +131,33 @@ impl Setup {
         }
         ui.add_space(8.0);
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("Deine Instanzen und Welten bleiben bei Updates erhalten.").color(theme::MUTED()).size(12.0));
+            ui.label(RichText::new(tr("Deine Instanzen und Welten bleiben bei Updates erhalten.")).color(theme::MUTED()).size(12.0));
         });
     }
 
     fn done(&mut self, ui: &mut egui::Ui, result: Result<(), String>) {
         match result {
             Ok(()) if self.uninstall => {
-                Self::header(ui, "Erledigt", "Kecks Client ist entfernt.");
+                Self::header(ui, tr("Erledigt"), tr("Kecks Client ist entfernt."));
                 ui.add_space(24.0);
-                if theme::button(ui, "Schließen", vec2(ui.available_width(), 46.0), true).clicked() {
+                if theme::button(ui, tr("Schließen"), vec2(ui.available_width(), 46.0), true).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             Ok(()) => {
-                Self::header(ui, "Fertig", "Viel Spaß beim Spielen.");
+                Self::header(ui, tr("Fertig"), tr("Viel Spaß beim Spielen."));
                 ui.add_space(24.0);
-                if theme::button(ui, "Kecks Client starten", vec2(ui.available_width(), 46.0), true).clicked() {
+                if theme::button(ui, tr("Kecks Client starten"), vec2(ui.available_width(), 46.0), true).clicked() {
                     let _ = std::process::Command::new(install::install_dir().join("KecksClient.exe")).spawn();
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             Err(error) => {
-                Self::header(ui, "Hat nicht geklappt", "");
+                Self::header(ui, tr("Hat nicht geklappt"), "");
                 ui.add_space(12.0);
                 ui.label(RichText::new(error).color(theme::DANGER()));
                 ui.add_space(16.0);
-                if theme::button(ui, "Nochmal", vec2(ui.available_width(), 46.0), true).clicked() {
+                if theme::button(ui, tr("Nochmal"), vec2(ui.available_width(), 46.0), true).clicked() {
                     self.stage = Stage::Ask;
                 }
             }

@@ -25,12 +25,14 @@ public final class KecksClient implements ClientModInitializer {
 	public static KeyMapping MENU;
 	public static KeyMapping ZOOM;
 	public static KeyMapping FREELOOK;
+	public static KeyMapping EMOTE;
 
 	@Override
 	public void onInitializeClient() {
 		Modules.load();
 		MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
 		FREELOOK = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
+		EMOTE = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.emote", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
 		ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kecksclient.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (MENU.consumeClick()) {
@@ -50,7 +52,7 @@ public final class KecksClient implements ClientModInitializer {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay) Modules.AUTO_GG.message(message);
 		});
-		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : Modules.CHAT_TIME.stamp(message));
+		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : Modules.CHAT_TIME.stamp(Modules.NICK_HIDER.hide(message)));
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
 			Modules.FOOD_INFO.tooltip(stack, lines);
 			Modules.DURABILITY_TIP.tooltip(stack, lines);
@@ -61,6 +63,7 @@ public final class KecksClient implements ClientModInitializer {
 			int w = graphics.guiWidth(), h = graphics.guiHeight();
 			Modules.LOW_HEALTH.draw(graphics, mc);
 			Modules.CRIT_INDICATOR.draw(graphics, mc);
+			Modules.DAMAGE_NUMBERS.draw(graphics, mc, delta.getGameTimeDeltaPartialTick(false));
 			HudModule.beginFrame();
 			for (Module m : Modules.ALL) {
 				if (m instanceof HudModule hud && hud.enabled) hud.render(graphics, mc, w, h);

@@ -8,7 +8,12 @@ buildscript {
 	}
 }
 
-apply plugin: 'net.fabricmc.fabric-loom-remap'
+def target = new Properties()
+file("versions/${mc}.properties").withInputStream { target.load(it) }
+def remap = target.getProperty('remap').toBoolean()
+def javaLevel = target.getProperty('java').toInteger()
+def targetMc = target.getProperty('minecraft_version')
+apply plugin: remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 version = project.mod_version
 group = project.maven_group
@@ -28,26 +33,70 @@ fabricApi {
 	}
 }
 
+apply from: 'gradle/preprocess.gradle'
+
+def modern = !remap
+def rules = []
+def rulesFile = file("versions/${mc}.rules")
+if (!rulesFile.exists()) rulesFile = file('versions/modern.rules')
+if (modern && rulesFile.exists()) {
+	rulesFile.eachLine('UTF-8') { l ->
+		if (l.trim() && !l.startsWith('#')) {
+			def parts = l.split(' ==> ', 2)
+			rules << [parts[0], parts[1]]
+		}
+	}
+}
+def processedRoot = layout.buildDirectory.dir("preprocessed/${mc}")
+
+['main', 'gametest'].each { name ->
+	def task = tasks.register("preprocess${name.capitalize()}") {
+		def input = file("src/${name}/java")
+		def output = processedRoot.map { it.dir(name) }
+		inputs.dir(input)
+		inputs.property('mc', mc)
+		inputs.files(fileTree('versions'))
+		outputs.dir(output)
+		doLast {
+			def dest = output.get().asFile
+			dest.deleteDir()
+			fileTree(input).visit { details ->
+				if (!details.isDirectory()) {
+					preprocessFile(details.file, new File(dest, details.relativePath.pathString), targetMc, modern, rules)
+				}
+			}
+		}
+	}
+	sourceSets[name].java.setSrcDirs([processedRoot.map { it.dir(name) }])
+	tasks.named(sourceSets[name].compileJavaTaskName) { dependsOn task }
+}
+
 dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	minecraft "com.mojang:minecraft:${targetMc}"
+	if (remap) {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${target.loader_version}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}"
+	} else {
+		implementation "net.fabricmc:fabric-loader:${target.loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}"
+	}
 }
 
 processResources {
-	inputs.property "version", project.mod_version
+	def props = [version: project.mod_version, minecraft_range: target.getProperty('minecraft_range'), java_level: javaLevel.toString(), mixin_set: (target.getProperty('remap') == 'true' ? 'legacy' : 'modern')]
+	inputs.properties props
 	filesMatching("fabric.mod.json") {
-		expand "version": project.mod_version
+		expand props
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = javaLevel
 	it.options.encoding = "UTF-8"
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.toVersion(javaLevel)
+	targetCompatibility = JavaVersion.toVersion(javaLevel)
 }

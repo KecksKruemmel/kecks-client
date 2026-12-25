@@ -1,3 +1,5 @@
+use crate::lang::tr;
+use crate::tf;
 use crate::net::{AGENT, Ctx, Result};
 use crate::store::{self, ROOT};
 use serde::{Deserialize, Serialize};
@@ -27,7 +29,7 @@ pub fn load() -> Option<Account> {
 }
 
 fn store_account(account: &Account) -> Result<()> {
-    let data = serde_json::to_vec(account).ctx("Konto speichern")?;
+    let data = serde_json::to_vec(account).ctx(tr("Konto speichern"))?;
     store::write_atomic(&ROOT.join("account.bin"), &store::protect(&data, false)?)
 }
 
@@ -42,10 +44,10 @@ fn form(url: &str, fields: &[(&str, &str)]) -> Result<Value> {
         .http_status_as_error(false)
         .build()
         .send_form(fields.iter().copied())
-        .ctx("Microsoft-Anmeldung")?
+        .ctx(tr("Microsoft-Anmeldung"))?
         .body_mut()
         .read_json()
-        .ctx("Microsoft-Antwort")
+        .ctx(tr("Microsoft-Antwort"))
 }
 
 fn post(url: &str, body: Value) -> Result<(u16, Value)> {
@@ -56,13 +58,13 @@ fn post(url: &str, body: Value) -> Result<(u16, Value)> {
         .build()
         .header("Accept", "application/json")
         .send_json(&body)
-        .ctx("Anmeldung")?;
+        .ctx(tr("Anmeldung"))?;
     let status = res.status().as_u16();
     Ok((status, res.body_mut().read_json().unwrap_or(Value::Null)))
 }
 
 fn field<'a>(value: &'a Value, what: &str) -> Result<&'a str> {
-    value.as_str().ok_or_else(|| format!("Anmeldung: {what} fehlt"))
+    value.as_str().ok_or_else(|| tf!("Anmeldung: {what} fehlt"; what = what))
 }
 
 pub struct DeviceCode {
@@ -88,7 +90,7 @@ pub fn wait_for_login(code: &DeviceCode, cancelled: impl Fn() -> bool) -> Result
     while now() < code.expires {
         std::thread::sleep(Duration::from_secs(code.interval));
         if cancelled() {
-            return Err("Anmeldung abgebrochen".into());
+            return Err(tr("Anmeldung abgebrochen").into());
         }
         let r = form(
             "https://login.live.com/oauth20_token.srf",
@@ -97,10 +99,10 @@ pub fn wait_for_login(code: &DeviceCode, cancelled: impl Fn() -> bool) -> Result
         match r["error"].as_str() {
             None => return finish(&r),
             Some("authorization_pending" | "slow_down") => {}
-            Some(e) => return Err(format!("Anmeldung abgelehnt ({e})")),
+            Some(e) => return Err(tf!("Anmeldung abgelehnt ({e})"; e = e)),
         }
     }
-    Err("Der Code ist abgelaufen".into())
+    Err(tr("Der Code ist abgelaufen").into())
 }
 
 pub fn refreshed(account: &Account) -> Result<Account> {
@@ -112,7 +114,7 @@ pub fn refreshed(account: &Account) -> Result<Account> {
         &[("client_id", CLIENT_ID), ("grant_type", "refresh_token"), ("refresh_token", &account.refresh), ("scope", SCOPE)],
     )?;
     if r["error"].is_string() {
-        return Err("Anmeldung abgelaufen, bitte neu anmelden".into());
+        return Err(tr("Anmeldung abgelaufen, bitte neu anmelden").into());
     }
     finish(&r)
 }
@@ -154,10 +156,10 @@ pub fn profile(token: &str) -> Result<Value> {
         .get(format!("{SERVICES}/minecraft/profile"))
         .header("Authorization", format!("Bearer {token}"))
         .call()
-        .ctx("Profil")?
+        .ctx(tr("Profil"))?
         .body_mut()
         .read_json()
-        .ctx("Profil")
+        .ctx(tr("Profil"))
 }
 
 pub fn skin_url(token: &str) -> Result<Option<(String, bool)>> {
@@ -171,7 +173,7 @@ pub fn skin_url(token: &str) -> Result<Option<(String, bool)>> {
 pub fn upload_skin(token: &str, png: &[u8], slim: bool) -> Result<()> {
     let size = png.get(16..24).map(|d| (u32::from_be_bytes(d[..4].try_into().unwrap()), u32::from_be_bytes(d[4..].try_into().unwrap())));
     if !png.starts_with(b"\x89PNG") || !matches!(size, Some((64, 64 | 32))) {
-        return Err("Ein Skin ist ein PNG mit 64x64 oder 64x32 Pixeln".into());
+        return Err(tr("Ein Skin ist ein PNG mit 64x64 oder 64x32 Pixeln").into());
     }
     let boundary = "kecks-skin-boundary-7f3a9c";
     let variant = if slim { "slim" } else { "classic" };
@@ -186,7 +188,7 @@ pub fn upload_skin(token: &str, png: &[u8], slim: bool) -> Result<()> {
         .header("Authorization", format!("Bearer {token}"))
         .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
         .send(&body[..])
-        .ctx("Skin hochladen")?;
+        .ctx(tr("Skin hochladen"))?;
     Ok(())
 }
 
@@ -195,6 +197,6 @@ pub fn reset_skin(token: &str) -> Result<()> {
         .delete(format!("{SERVICES}/minecraft/profile/skins/active"))
         .header("Authorization", format!("Bearer {token}"))
         .call()
-        .ctx("Skin zurücksetzen")?;
+        .ctx(tr("Skin zurücksetzen"))?;
     Ok(())
 }

@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use crate::net::{AGENT, Ctx, Download, Progress, Result, fetch_all, get_json, safe_join, sha1_hex};
 use crate::store::{Instance, Loader};
 use serde::Deserialize;
@@ -49,12 +50,7 @@ pub struct Hit {
 }
 
 fn url(path: &str, query: &[(&str, String)]) -> String {
-    let encode = |s: &str| {
-        s.bytes()
-            .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
-            .collect::<String>()
-    };
-    let q: Vec<String> = query.iter().map(|(k, v)| format!("{k}={}", encode(v))).collect();
+    let q: Vec<String> = query.iter().map(|(k, v)| format!("{k}={}", crate::net::encode(v))).collect();
     format!("{API}/{path}?{}", q.join("&"))
 }
 
@@ -95,7 +91,7 @@ pub fn search(text: &str, kind: Kind, instance: Option<&Instance>, category: Opt
     }
     let index = if sort == "relevance" && text.trim().is_empty() { "downloads" } else { sort };
     let res: Value = get_json(&url("search", &[("query", text.trim().into()), ("facets", json!(facets).to_string()), ("limit", "30".into()), ("index", index.into())]))?;
-    serde_json::from_value(res["hits"].clone()).ctx("Modrinth")
+    serde_json::from_value(res["hits"].clone()).ctx(tr("Modrinth"))
 }
 
 fn newest(project: &str, kind: Kind, instance: Option<&Instance>) -> Result<Value> {
@@ -115,15 +111,15 @@ fn newest(project: &str, kind: Kind, instance: Option<&Instance>) -> Result<Valu
 }
 
 fn safe_id(id: &str) -> Result<&str> {
-    if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) { Ok(id) } else { Err("Ungültige Projekt-ID".into()) }
+    if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) { Ok(id) } else { Err(tr("Ungültige Projekt-ID").into()) }
 }
 
 fn primary(version: &Value, dir: &Path) -> Result<Download> {
-    let files = version["files"].as_array().ok_or("Version ohne Datei")?;
-    let file = files.iter().find(|f| f["primary"] == true).or(files.first()).ok_or("Version ohne Datei")?;
-    let name = file["filename"].as_str().filter(|n| !n.contains(['/', '\\'])).ok_or("Ungültiger Dateiname")?;
+    let files = version["files"].as_array().ok_or(tr("Version ohne Datei"))?;
+    let file = files.iter().find(|f| f["primary"] == true).or(files.first()).ok_or(tr("Version ohne Datei"))?;
+    let name = file["filename"].as_str().filter(|n| !n.contains(['/', '\\'])).ok_or(tr("Ungültiger Dateiname"))?;
     Ok(Download {
-        url: file["url"].as_str().ok_or("Download fehlt")?.into(),
+        url: file["url"].as_str().ok_or(tr("Download fehlt"))?.into(),
         path: safe_join(dir, name)?,
         sha1: file["hashes"]["sha1"].as_str().map(String::from),
         size: file["size"].as_u64(),
@@ -142,7 +138,7 @@ fn hashes(dir: &Path) -> HashMap<String, PathBuf> {
 }
 
 fn post(path: &str, body: Value) -> Result<Value> {
-    AGENT.post(format!("{API}/{path}")).send_json(&body).ctx("Modrinth")?.body_mut().with_config().limit(32 << 20).read_json().ctx("Modrinth")
+    AGENT.post(format!("{API}/{path}")).send_json(&body).ctx(tr("Modrinth"))?.body_mut().with_config().limit(32 << 20).read_json().ctx(tr("Modrinth"))
 }
 
 pub fn installed_projects(dir: &Path) -> Result<HashSet<String>> {
@@ -156,9 +152,9 @@ pub fn installed_projects(dir: &Path) -> Result<HashSet<String>> {
 
 pub fn install(project: &str, kind: Kind, instance: &Instance, progress: &Progress) -> Result<usize> {
     if kind == Kind::Mod && instance.loader == Loader::Vanilla {
-        return Err("Mods brauchen eine Fabric- oder Quilt-Instanz".into());
+        return Err(tr("Mods brauchen eine Fabric- oder Quilt-Instanz").into());
     }
-    progress.set("Modrinth", 0, 0);
+    progress.set(tr("Modrinth"), 0, 0);
     let dir = instance.dir().join(kind.folder());
     let mut done = installed_projects(&dir)?;
     done.remove(project);
@@ -214,7 +210,7 @@ fn pending(instance: &Instance) -> Result<Vec<(PathBuf, Download)>> {
 }
 
 pub fn update_mods(instance: &Instance, progress: &Progress) -> Result<usize> {
-    progress.set("Updates suchen", 0, 0);
+    progress.set(tr("Updates suchen"), 0, 0);
     let updates = pending(instance)?;
     for (old, new) in &updates {
         if new.path == *old {
@@ -234,7 +230,7 @@ pub fn update_mods(instance: &Instance, progress: &Progress) -> Result<usize> {
 const PACK_HOSTS: [&str; 4] = ["https://cdn.modrinth.com/", "https://github.com/", "https://raw.githubusercontent.com/", "https://gitlab.com/"];
 
 pub fn modpack_file(project: &str, progress: &Progress) -> Result<PathBuf> {
-    progress.set("Modpack laden", 0, 0);
+    progress.set(tr("Modpack laden"), 0, 0);
     let version = newest(project, Kind::Modpack, None)?;
     let download = primary(&version, &crate::store::ROOT.join("downloads"))?;
     download.fetch()?;
@@ -242,10 +238,10 @@ pub fn modpack_file(project: &str, progress: &Progress) -> Result<PathBuf> {
 }
 
 fn pack_index(pack: &Path) -> Result<(zip::ZipArchive<fs::File>, Value)> {
-    let mut zip = zip::ZipArchive::new(fs::File::open(pack).ctx("Modpack öffnen")?).ctx("Kein gültiges Modpack")?;
+    let mut zip = zip::ZipArchive::new(fs::File::open(pack).ctx(tr("Modpack öffnen"))?).ctx(tr("Kein gültiges Modpack"))?;
     let index: Value = {
         let entry = zip.by_name("modrinth.index.json").map_err(|_| "Kein Modrinth-Modpack (.mrpack)")?;
-        serde_json::from_reader(entry.take(8 << 20)).ctx("Modpack-Index")?
+        serde_json::from_reader(entry.take(8 << 20)).ctx(tr("Modpack-Index"))?
     };
     Ok((zip, index))
 }
@@ -255,22 +251,28 @@ fn client_files(index: &Value) -> impl Iterator<Item = &Value> {
 }
 
 pub fn pack_contents(pack: &Path) -> Result<(String, Vec<String>)> {
+    if crate::curseforge::is_pack(pack) {
+        return crate::curseforge::pack_contents(pack);
+    }
     let (_, index) = pack_index(pack)?;
     let mut files: Vec<String> = client_files(&index).filter_map(|f| f["path"].as_str().map(String::from)).collect();
     files.sort_by_key(|f| f.to_lowercase());
     Ok((index["name"].as_str().unwrap_or("Modpack").into(), files))
 }
 
-pub fn import_pack(pack: &Path, instance: &mut Instance, skip: &HashSet<String>, progress: &Progress) -> Result<()> {
+pub fn import_pack(pack: &Path, instance: &mut Instance, skip: &HashSet<String>, progress: &Progress) -> Result<usize> {
+    if crate::curseforge::is_pack(pack) {
+        return crate::curseforge::import_pack(pack, instance, skip, progress);
+    }
     let (mut zip, index) = pack_index(pack)?;
     let deps = &index["dependencies"];
-    instance.version = deps["minecraft"].as_str().ok_or("Modpack ohne Minecraft-Version")?.into();
+    instance.version = deps["minecraft"].as_str().ok_or(tr("Modpack ohne Minecraft-Version"))?.into();
     (instance.loader, instance.loader_version) = if let Some(v) = deps["fabric-loader"].as_str() {
         (Loader::Fabric, v.into())
     } else if let Some(v) = deps["quilt-loader"].as_str() {
         (Loader::Quilt, v.into())
     } else if deps["forge"].is_string() || deps["neoforge"].is_string() {
-        return Err("Forge- und NeoForge-Modpacks werden noch nicht unterstützt".into());
+        return Err(tr("Forge- und NeoForge-Modpacks werden noch nicht unterstützt").into());
     } else {
         (Loader::Vanilla, String::new())
     };
@@ -287,32 +289,37 @@ pub fn import_pack(pack: &Path, instance: &mut Instance, skip: &HashSet<String>,
         if f["path"].as_str().is_some_and(|p| skip.contains(p)) {
             continue;
         }
-        let link = f["downloads"][0].as_str().filter(|u| PACK_HOSTS.iter().any(|h| u.starts_with(h))).ok_or("Modpack lädt von einer fremden Adresse")?;
+        let link = f["downloads"][0].as_str().filter(|u| PACK_HOSTS.iter().any(|h| u.starts_with(h))).ok_or(tr("Modpack lädt von einer fremden Adresse"))?;
         files.push(Download {
             url: link.into(),
-            path: safe_join(&dir, f["path"].as_str().ok_or("Modpack-Datei ohne Pfad")?)?,
+            path: safe_join(&dir, f["path"].as_str().ok_or(tr("Modpack-Datei ohne Pfad"))?)?,
             sha1: f["hashes"]["sha1"].as_str().map(String::from),
             size: f["fileSize"].as_u64(),
         });
     }
     fetch_all("Modpack", &files, progress)?;
 
+    unpack_overrides(&mut zip, &["overrides/", "client-overrides/"], &dir)?;
+    Ok(0)
+}
+
+pub fn unpack_overrides(zip: &mut zip::ZipArchive<fs::File>, prefixes: &[&str], dir: &Path) -> Result<()> {
     let mut unpacked = 0u64;
-    for prefix in ["overrides/", "client-overrides/"] {
+    for prefix in prefixes {
         for i in 0..zip.len() {
-            let mut entry = zip.by_index(i).ctx("Modpack")?;
-            let Some(rel) = entry.name().ctx("Modpack")?.strip_prefix(prefix).map(String::from) else { continue };
+            let mut entry = zip.by_index(i).ctx(tr("Modpack"))?;
+            let Some(rel) = entry.name().ctx(tr("Modpack"))?.strip_prefix(prefix).map(String::from) else { continue };
             if rel.is_empty() || entry.is_dir() {
                 continue;
             }
-            let target = safe_join(&dir, &rel)?;
+            let target = safe_join(dir, &rel)?;
             unpacked += entry.size();
             if unpacked > 4 << 30 {
-                return Err("Modpack ist zu groß".into());
+                return Err(tr("Modpack ist zu groß").into());
             }
-            fs::create_dir_all(target.parent().ok_or("Modpack")?).ctx("Modpack entpacken")?;
+            fs::create_dir_all(target.parent().ok_or(tr("Modpack"))?).ctx(tr("Modpack entpacken"))?;
             let size = entry.size();
-            std::io::copy(&mut (&mut entry).take(size), &mut fs::File::create(target).ctx("Modpack entpacken")?).ctx("Modpack entpacken")?;
+            std::io::copy(&mut (&mut entry).take(size), &mut fs::File::create(target).ctx(tr("Modpack entpacken"))?).ctx(tr("Modpack entpacken"))?;
         }
     }
     Ok(())

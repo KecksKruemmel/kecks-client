@@ -1,0 +1,58 @@
+
+def compareVersions = { String a, String b ->
+	def pa = a.tokenize('.')*.toInteger()
+	def pb = b.tokenize('.')*.toInteger()
+	for (int i = 0; i < Math.max(pa.size(), pb.size()); i++) {
+		int x = i < pa.size() ? pa[i] : 0
+		int y = i < pb.size() ? pb[i] : 0
+		if (x != y) return x <=> y
+	}
+	return 0
+}
+
+ext.evaluateCondition = { String expr, String minecraft, boolean modern ->
+	expr = expr.trim()
+	if (expr == 'modern') return modern
+	if (expr == 'legacy') return !modern
+	def m = expr =~ /^mc\s*(>=|<=|>|<|==)\s*([0-9.]+)$/
+	if (!m.matches()) throw new GradleException("Bad preprocessor condition: ${expr}")
+	int c = compareVersions(minecraft, m.group(2))
+	switch (m.group(1)) {
+		case '>=': return c >= 0
+		case '<=': return c <= 0
+		case '>': return c > 0
+		case '<': return c < 0
+		default: return c == 0
+	}
+}
+
+ext.preprocessFile = { File input, File output, String minecraft, boolean modern, List rules ->
+	def out = new StringBuilder()
+	def stack = []
+	input.eachLine('UTF-8') { line ->
+		def t = line.trim()
+		if (t.startsWith('//#if ')) {
+			boolean parent = stack.isEmpty() || stack.last().active
+			boolean cond = parent && evaluateCondition(t.substring(6), minecraft, modern)
+			stack << [parent: parent, active: cond, taken: cond]
+		} else if (t.startsWith('//#elif ')) {
+			def top = stack.last()
+			boolean cond = top.parent && !top.taken && evaluateCondition(t.substring(8), minecraft, modern)
+			top.active = cond
+			top.taken = top.taken || cond
+		} else if (t == '//#else') {
+			def top = stack.last()
+			top.active = top.parent && !top.taken
+			top.taken = true
+		} else if (t == '//#endif') {
+			stack.removeLast()
+		} else if (stack.isEmpty() || stack.last().active) {
+			def text = line
+			rules.each { r -> text = text.replaceAll(r[0], r[1]) }
+			out << text << '\n'
+		}
+	}
+	if (!stack.isEmpty()) throw new GradleException("Unclosed //#if in ${input}")
+	output.parentFile.mkdirs()
+	output.setText(out.toString(), 'UTF-8')
+}

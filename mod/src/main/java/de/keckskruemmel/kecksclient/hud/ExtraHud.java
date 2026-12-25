@@ -72,6 +72,33 @@ public final class ExtraHud {
 		}
 	}
 
+	public static final class Inventory extends HudModule {
+		public Inventory() {
+			super("inventory_hud", "Inventar", "Zeigt die 27 Slots deines Inventars", false, 0.005, 0.66);
+		}
+
+		protected int contentWidth(Minecraft mc) {
+			return 9 * 18 - 2;
+		}
+
+		protected int contentHeight(Minecraft mc) {
+			return 3 * 18 - 2;
+		}
+
+		protected void drawContent(net.minecraft.client.gui.GuiGraphics g, Minecraft mc, int x, int y) {
+			if (mc.player == null) return;
+			var inv = mc.player.getInventory();
+			for (int i = 0; i < 27; i++) {
+				ItemStack s = inv.getItem(9 + i);
+				int sx = x + i % 9 * 18, sy = y + i / 9 * 18;
+				g.fill(sx, sy, sx + 16, sy + 16, 0x30FFFFFF);
+				if (s.isEmpty()) continue;
+				g.renderItem(s, sx, sy);
+				g.renderItemDecorations(mc.font, s, sx, sy);
+			}
+		}
+	}
+
 	public static final class Light extends HudModule {
 		public Light() {
 			super("light", "Lichtlevel", "Licht an deiner Position, unter 8 spawnen Monster", false, 0.005, 0.59);

@@ -1,3 +1,5 @@
+use crate::lang::tr;
+use crate::tf;
 use crate::net::{Ctx, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -71,14 +73,18 @@ pub struct Settings {
     pub fullscreen: bool,
     pub client_mod: bool,
     pub theme: String,
+    #[serde(default)]
+    pub other: String,
     pub accent: Option<u32>,
     pub zoom: f32,
     pub animations: bool,
+    #[serde(rename = "pixel_headlines")]
     pub pixel_titles: bool,
     pub hero_shots: bool,
     pub home_skin: bool,
     pub skin_anim: String,
     pub check_updates: bool,
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -98,15 +104,26 @@ impl Default for Settings {
             fullscreen: false,
             client_mod: true,
             theme: "keks".into(),
+            other: "geraet".into(),
             accent: None,
             zoom: 1.0,
             animations: true,
-            pixel_titles: true,
+            pixel_titles: false,
             hero_shots: true,
             home_skin: true,
             skin_anim: "mix".into(),
             check_updates: true,
+            language: "auto".into(),
         }
+    }
+}
+
+impl Settings {
+    pub fn swap_look(&mut self) {
+        let retro = crate::theme::look(&self.theme).is_some();
+        let fits = crate::theme::THEMES.iter().any(|t| t.0 == self.other) && crate::theme::look(&self.other).is_some() != retro;
+        let next = if fits { self.other.clone() } else if retro { "keks".into() } else { "geraet".into() };
+        self.other = std::mem::replace(&mut self.theme, next);
     }
 }
 
@@ -127,14 +144,14 @@ pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    fs::create_dir_all(path.parent().ok_or("Ungültiger Pfad")?).ctx("Ordner anlegen")?;
+    fs::create_dir_all(path.parent().ok_or(tr("Ungültiger Pfad"))?).ctx(tr("Ordner anlegen"))?;
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, data).ctx("Speichern")?;
-    fs::rename(&tmp, path).ctx("Speichern")
+    fs::write(&tmp, data).ctx(tr("Speichern"))?;
+    fs::rename(&tmp, path).ctx(tr("Speichern"))
 }
 
 pub fn save<T: Serialize>(name: &str, value: &T) -> Result<()> {
-    write_atomic(&ROOT.join(name), &serde_json::to_vec_pretty(value).ctx("Speichern")?)
+    write_atomic(&ROOT.join(name), &serde_json::to_vec_pretty(value).ctx(tr("Speichern"))?)
 }
 
 pub fn new_id(name: &str, existing: &[Instance]) -> String {
@@ -157,7 +174,7 @@ pub fn new_id(name: &str, existing: &[Instance]) -> String {
 pub fn recycle(path: &Path) -> Result<()> {
     use windows_sys::Win32::UI::Shell::{FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW, SHFileOperationW};
     if !path.starts_with(&*ROOT) || path == ROOT.as_path() {
-        return Err("Nur Dateien im Launcher-Ordner können gelöscht werden".into());
+        return Err(tr("Nur Dateien im Launcher-Ordner können gelöscht werden").into());
     }
     let mut from: Vec<u16> = path.as_os_str().encode_wide().map(|c| if c == b'/' as u16 { b'\\' as u16 } else { c }).collect();
     from.extend([0, 0]);
@@ -167,7 +184,7 @@ pub fn recycle(path: &Path) -> Result<()> {
     op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16;
     match unsafe { SHFileOperationW(&mut op) } {
         0 => Ok(()),
-        code => Err(format!("Löschen fehlgeschlagen (Code {code})")),
+        code => Err(tf!("Löschen fehlgeschlagen (Code {code})"; code = code)),
     }
 }
 
@@ -198,7 +215,7 @@ pub fn protect(data: &[u8], decrypt: bool) -> Result<Vec<u8>> {
             CryptProtectData(&input, std::ptr::null(), std::ptr::null(), null as _, std::ptr::null(), 0, &mut out)
         };
         if ok == 0 {
-            return Err("Windows-Verschlüsselung fehlgeschlagen".into());
+            return Err(tr("Windows-Verschlüsselung fehlgeschlagen").into());
         }
         let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
         LocalFree(out.pbData as _);
@@ -209,6 +226,19 @@ pub fn protect(data: &[u8], decrypt: bool) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn look_switch_keeps_both_choices() {
+        let mut s: Settings = serde_json::from_str(r#"{"theme":"minze"}"#).unwrap();
+        s.swap_look();
+        assert_eq!(s.theme, "geraet");
+        s.theme = "funk".into();
+        s.swap_look();
+        assert_eq!(s.theme, "minze");
+        s.swap_look();
+        assert_eq!(s.theme, "funk");
+        assert_eq!(Settings::default().theme, "keks");
+    }
 
     #[test]
     fn dpapi_round_trip() {

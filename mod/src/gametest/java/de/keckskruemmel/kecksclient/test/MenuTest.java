@@ -6,6 +6,7 @@ import de.keckskruemmel.kecksclient.gui.PackScreen;
 import net.minecraft.client.CameraType;
 import de.keckskruemmel.kecksclient.module.Module;
 import de.keckskruemmel.kecksclient.module.Modules;
+import de.keckskruemmel.kecksclient.module.Profiles;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -17,7 +18,13 @@ public final class MenuTest implements FabricClientGameTest {
 			if (m.id.equals("cps") || m.id.equals("armor") || m.id.equals("clock") || m.id.equals("direction")) m.setEnabled(true);
 		}
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			//#if mc>=26.4
+			sp.getConnection().waitForChunksRender();
+			//#elif modern
+			sp.getClientLevel().waitForChunksRender();
+			//#else
 			sp.getClientWorld().waitForChunksRender();
+			//#endif
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
 			sp.getServer().runCommand("item replace entity @a armor.head with minecraft:iron_helmet");
@@ -139,6 +146,24 @@ public final class MenuTest implements FabricClientGameTest {
 			sp.getServer().runCommand("tellraw @a \"Hallo Welt\"");
 			context.waitTicks(30);
 			context.takeScreenshot("kecks_new_hud");
+			for (Module m : Modules.ALL) {
+				if (m.id.equals("inventory_hud") || m.id.equals("nick_hider") || m.id.equals("damage_numbers") || m.id.equals("chunk_borders") || m.id.equals("block_outline") || m.id.equals("item_physics")) m.setEnabled(true);
+			}
+			sp.getServer().runCommand("execute as @p run tp @s ~ ~ ~ -90 8");
+			for (String it : new String[] {"stone 64", "oak_log 32", "cobblestone 64", "bread 12", "gold_ingot 9", "emerald 5", "torch 40", "arrow 20", "redstone 30", "coal 22", "dirt 64", "sand 16"}) sp.getServer().runCommand("give @p " + it);
+			sp.getServer().runCommand("execute as @p at @p run summon item ~2 ~ ~ {Item:{id:\"minecraft:diamond\",count:3}}");
+			sp.getServer().runCommand("execute as @p at @p run summon item ~2.6 ~ ~0.7 {Item:{id:\"minecraft:iron_sword\",count:1}}");
+			sp.getServer().runCommand("execute as @p at @p run summon zombie ~5 ~ ~ {NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100}]}");
+			sp.getServer().runCommand("tellraw @a \"Hallo Player0\"");
+			context.waitTicks(40);
+			sp.getServer().runCommand("execute as @p at @p run damage @e[type=zombie,limit=1,sort=nearest] 7");
+			context.waitTicks(5);
+			context.takeScreenshot("kecks_more_modules");
+			context.runOnClient(c -> {
+				for (Module m : Modules.ALL) {
+					if (m.id.equals("inventory_hud") || m.id.equals("nick_hider") || m.id.equals("damage_numbers") || m.id.equals("chunk_borders") || m.id.equals("block_outline") || m.id.equals("item_physics")) m.setEnabled(false);
+				}
+			});
 			context.runOnClient(c -> Modules.HITBOXES.setEnabled(false));
 			Modules.MENU.language.index = 1;
 			context.setScreen(() -> ClickGui.open(Module.Category.HUD, null).search("licht"));
@@ -157,6 +182,58 @@ public final class MenuTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("kecks_menu_polish");
 			Modules.MENU.language.index = 0;
+			boolean fpsBefore = Modules.FULLBRIGHT.enabled;
+			Modules.FULLBRIGHT.setEnabled(false);
+			Modules.CROSSHAIR.setEnabled(true);
+			if (!Profiles.save("Test Eins")) throw new AssertionError("profile save");
+			String code = Profiles.export();
+			Modules.FULLBRIGHT.setEnabled(true);
+			Modules.CROSSHAIR.setEnabled(false);
+			if (!Profiles.load("Test Eins") || Modules.FULLBRIGHT.enabled || !Modules.CROSSHAIR.enabled) throw new AssertionError("profile load");
+			Modules.FULLBRIGHT.setEnabled(true);
+			Modules.CROSSHAIR.setEnabled(false);
+			if (!Profiles.importCode(code, "Test Zwei") || Modules.FULLBRIGHT.enabled || !Modules.CROSSHAIR.enabled) throw new AssertionError("profile import");
+			if (Profiles.importCode("KECKS1:bad", "") || Profiles.importCode("hallo", "")) throw new AssertionError("bad code accepted");
+			context.setScreen(() -> new de.keckskruemmel.kecksclient.gui.ProfilesScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot("kecks_profiles");
+			Profiles.delete("Test Eins");
+			Profiles.delete("Test Zwei");
+			Modules.FULLBRIGHT.setEnabled(fpsBefore);
+			try {
+				Modules.COSMETICS.setEnabled(true);
+				Modules.COSMETICS.select("himbeere");
+				context.setScreen(() -> new de.keckskruemmel.kecksclient.gui.CosmeticsScreen(null));
+				context.waitTicks(20);
+				context.takeScreenshot("kecks_cosmetics");
+				context.setScreen(() -> null);
+				context.runOnClient(c -> c.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+				sp.getServer().runCommand("execute as @p run tp @s ~ ~ ~ 180 10");
+				context.waitTicks(30);
+				context.takeScreenshot("kecks_cape_front");
+				context.runOnClient(c -> c.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+				context.waitTicks(20);
+				context.takeScreenshot("kecks_cape_back");
+				for (int w = 1; w <= 3; w++) {
+					Modules.COSMETICS.wings.index = w;
+					Modules.COSMETICS.select("");
+					context.waitTicks(10);
+					context.takeScreenshot("kecks_wings_" + w);
+				}
+				Modules.COSMETICS.wings.index = 0;
+				context.runOnClient(c -> c.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+				for (int e = 0; e < 3; e++) {
+					Modules.COSMETICS.emote.index = e;
+					context.runOnClient(c -> Modules.COSMETICS.startEmote(c));
+					context.waitTicks(22);
+					context.takeScreenshot("kecks_emote_" + e);
+					context.waitTicks(60);
+				}
+				context.runOnClient(c -> c.options.setCameraType(CameraType.FIRST_PERSON));
+			} finally {
+				Modules.COSMETICS.select("");
+				Modules.COSMETICS.wings.index = 0;
+			}
 			context.setScreen(() -> null);
 		}
 		if (System.getenv("KECKS_SHOWCASE") != null) showcase(context);
@@ -174,7 +251,13 @@ public final class MenuTest implements FabricClientGameTest {
 					s.setSeed(System.getenv("KECKS_SHOWCASE"));
 				})
 				.create()) {
+			//#if mc>=26.4
+			sp.getConnection().waitForChunksRender();
+			//#elif modern
+			sp.getClientLevel().waitForChunksRender();
+			//#else
 			sp.getClientWorld().waitForChunksRender();
+			//#endif
 			context.runOnClient(c -> c.options.renderDistance().set(12));
 			sp.getServer().runCommand("time set 1500");
 			sp.getServer().runCommand("weather clear");

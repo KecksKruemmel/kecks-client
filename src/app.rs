@@ -1,7 +1,11 @@
+use crate::kit;
 use crate::auth::{self, Account, DeviceCode};
+use crate::lang::tr;
+use crate::tf;
 use crate::content::{self, ServerStatus};
 use crate::images::Images;
 use crate::mc::{self, Version};
+use crate::curseforge;
 use crate::modrinth::{self, Hit, Kind};
 use crate::net::{Ctx, Progress, Result};
 use crate::store::{self, Instance, Loader, Settings};
@@ -53,6 +57,12 @@ impl Page {
     ];
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Source {
+    Modrinth,
+    CurseForge,
+}
+
 pub enum Confirm {
     DeleteInstance(String),
     DeleteFile(std::path::PathBuf),
@@ -73,8 +83,11 @@ pub struct App {
     pub confirm: Option<Confirm>,
     pub query: String,
     pub kind: Kind,
+    pub source: Source,
+    pub cf_key: String,
+    pub cf_status: String,
     pub hits: Vec<Hit>,
-    pub searched: Option<(Kind, String)>,
+    pub searched: Option<(Kind, String, Source)>,
     pub search_id: u32,
     pub server: Option<Result<ServerStatus>>,
     pub pinged: Option<Instant>,
@@ -114,7 +127,8 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<(std::path::PathBuf, String)>) -> Self {
         let (tx, rx) = channel();
-        let settings: Settings = store::load("settings.json");
+        let settings = store::load::<Settings>("settings.json");
+        crate::lang::set(&std::env::var("KECKSCLIENT_LANG").ok().filter(|_| shot.is_some()).unwrap_or_else(|| settings.language.clone()));
         theme::apply(&cc.egui_ctx, &settings);
         let instances: Vec<Instance> = store::load("instances.json");
         let (shot_page, shot_section) = shot.as_ref().map_or(("home", None), |(_, p)| match p.split_once(':') {
@@ -138,6 +152,9 @@ impl App {
             confirm: None,
             query: String::new(),
             kind: Kind::Mod,
+            source: Source::Modrinth,
+            cf_key: curseforge::load_key(),
+            cf_status: String::new(),
             hits: Vec::new(),
             searched: None,
             search_id: 0,
@@ -176,7 +193,7 @@ impl App {
             shot_done: Arc::default(),
         };
         if app.instances.is_empty() {
-            let mut first = Instance { name: "Kecks 1.21.11".into(), version: "1.21.11".into(), loader: Loader::Fabric, ..Default::default() };
+            let mut first = Instance { name: tr("Kecks 1.21.11").into(), version: "1.21.11".into(), loader: Loader::Fabric, ..Default::default() };
             first.id = store::new_id(&first.name, &[]);
             app.instances.push(first);
             app.save_instances();
@@ -237,11 +254,11 @@ impl App {
 
     pub fn task<T: Send + 'static>(&mut self, work: impl FnOnce(Progress) -> Result<T> + Send + 'static, done: impl FnOnce(&mut App, T) + Send + 'static) {
         if self.busy {
-            return self.error("Es läuft schon eine Aufgabe");
+            return self.error(tr("Es läuft schon eine Aufgabe"));
         }
         self.busy = true;
         self.toast = None;
-        self.progress.set("Arbeite", 0, 0);
+        self.progress.set(tr("Arbeite"), 0, 0);
         let progress = self.progress.clone();
         self.spawn(
             move || work(progress),
@@ -276,10 +293,10 @@ impl App {
         if self.running || self.busy {
             return;
         }
-        let Some(mut instance) = self.selected().cloned() else { return self.error("Lege zuerst eine Instanz an") };
+        let Some(mut instance) = self.selected().cloned() else { return self.error(tr("Lege zuerst eine Instanz an")) };
         let Some(account) = self.account.clone() else {
             self.page = Page::Skin;
-            return self.info("Melde dich an, um zu spielen");
+            return self.info(tr("Melde dich an, um zu spielen"));
         };
         let settings = self.settings.clone();
         let server = (join && !settings.server.trim().is_empty()).then(|| settings.server.trim().to_string());
@@ -299,7 +316,7 @@ impl App {
                 instance.last_played = auth::now();
                 let player = mc::Player { name: account.name.clone(), uuid: account.uuid.clone(), token: account.token.clone(), demo: false };
                 let launch = mc::prepare(&mut instance, &settings, &player, server.as_deref(), &progress)?;
-                progress.set("Minecraft startet", 0, 0);
+                progress.set(tr("Minecraft startet"), 0, 0);
                 let mut child = Command::new(&launch.java)
                     .args(&launch.args)
                     .current_dir(&launch.dir)
@@ -307,7 +324,7 @@ impl App {
                     .stderr(Stdio::piped())
                     .creation_flags(CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS)
                     .spawn()
-                    .ctx("Java starten")?;
+                    .ctx(tr("Java starten"))?;
                 let streams: [Option<Box<dyn Read + Send>>; 2] = [child.stdout.take().map(|s| Box::new(s) as _), child.stderr.take().map(|s| Box::new(s) as _)];
                 for stream in streams.into_iter().flatten() {
                     let (console, token, ready) = (console.clone(), player.token.clone(), ready.clone());
@@ -373,7 +390,7 @@ impl App {
                     if app.settings.console_on_crash {
                         app.page = Page::Console;
                     }
-                    app.error("Minecraft wurde mit einem Fehler beendet, siehe Konsole");
+                    app.error(tr("Minecraft wurde mit einem Fehler beendet, siehe Konsole"));
                 }
             },
         );
@@ -417,7 +434,7 @@ impl App {
                 app.login = None;
                 match result {
                     Ok(account) => {
-                        app.info(format!("Angemeldet als {}", account.name));
+                        app.info(tf!("Angemeldet als {}", account.name));
                         app.account = Some(account);
                         app.skin_requested = false;
                     }
@@ -465,17 +482,17 @@ impl App {
         let slim = self.slim;
         self.task(
             move |progress| {
-                progress.set("Skin ändern", 0, 0);
+                progress.set(tr("Skin ändern"), 0, 0);
                 let account = auth::refreshed(&account)?;
                 match file {
-                    Some(path) => auth::upload_skin(&account.token, &std::fs::read(path).ctx("Skin lesen")?, slim)?,
+                    Some(path) => auth::upload_skin(&account.token, &std::fs::read(path).ctx(tr("Skin lesen"))?, slim)?,
                     None => auth::reset_skin(&account.token)?,
                 }
                 Ok(())
             },
             |app, ()| {
                 app.skin_requested = false;
-                app.info("Skin geändert");
+                app.info(tr("Skin geändert"));
             },
         );
     }
@@ -483,13 +500,16 @@ impl App {
     pub fn search(&mut self) {
         self.search_id += 1;
         let id = self.search_id;
-        let (query, kind, instance, category, sort) = (self.query.clone(), self.kind, self.selected().cloned(), self.category, self.sort);
-        self.searched = Some((kind, instance.as_ref().map(Instance::label).unwrap_or_default()));
+        let (query, kind, instance, category, sort, source) = (self.query.clone(), self.kind, self.selected().cloned(), self.category, self.sort, self.source);
+        self.searched = Some((kind, instance.as_ref().map(Instance::label).unwrap_or_default(), source));
         self.hits.clear();
         self.searching = true;
         self.search_error = None;
         self.spawn(
             move || {
+                if source == Source::CurseForge {
+                    return Ok((curseforge::search(&query, kind, instance.as_ref(), sort)?, Default::default()));
+                }
                 let hits = modrinth::search(&query, kind, instance.as_ref(), category, sort)?;
                 let installed = match (&instance, kind) {
                     (Some(i), Kind::Mod | Kind::Shader | Kind::ResourcePack) => modrinth::installed_projects(&i.dir().join(kind.folder())).unwrap_or_default(),
@@ -521,7 +541,7 @@ impl App {
                 if let Ok((id, name, n)) = result {
                     app.updates = (id, n);
                     if announce && n > 0 {
-                        app.info(format!("{n} Mod-Updates für {name}, siehe Mods"));
+                        app.info(tf!("{n} Mod-Updates für {name}, siehe Mods"; n = n, name = name));
                     }
                 }
             },
@@ -529,17 +549,20 @@ impl App {
     }
 
     pub fn install(&mut self, hit: &Hit) {
-        let (project, title, kind) = (hit.project_id.clone(), hit.title.clone(), self.kind);
+        let (project, title, kind, source) = (hit.project_id.clone(), hit.title.clone(), self.kind, self.source);
         if kind == Kind::Modpack {
-            return self.choose_pack(move |progress| modrinth::modpack_file(&project, progress), title);
+            return self.choose_pack(
+                move |progress| if source == Source::CurseForge { curseforge::modpack_file(&project, progress) } else { modrinth::modpack_file(&project, progress) },
+                title,
+            );
         }
-        let Some(instance) = self.selected().cloned() else { return self.error("Lege zuerst eine Instanz an") };
+        let Some(instance) = self.selected().cloned() else { return self.error(tr("Lege zuerst eine Instanz an")) };
         let id = hit.project_id.clone();
         self.task(
-            move |progress| modrinth::install(&project, kind, &instance, &progress),
+            move |progress| if source == Source::CurseForge { curseforge::install(&project, kind, &instance, &progress) } else { modrinth::install(&project, kind, &instance, &progress) },
             move |app, count| {
                 app.installed.insert(id);
-                app.info(format!("{title} installiert ({count} Dateien)"));
+                app.info(tf!("{title} installiert ({count} Dateien)"; title = title, count = count));
             },
         );
     }
@@ -549,7 +572,7 @@ impl App {
             move |p| modrinth::update_mods(&instance, &p).map(|n| (instance.id.clone(), n)),
             |app, (id, n)| {
                 app.updates = (id, 0);
-                app.info(if n == 0 { "Alles aktuell".to_string() } else { format!("{n} Mods aktualisiert") });
+                app.info(if n == 0 { tr("Alles aktuell").to_string() } else { tf!("{n} Mods aktualisiert"; n = n) });
             },
         );
     }
@@ -571,15 +594,17 @@ impl App {
         let mut instance = Instance { id: store::new_id(&name, &self.instances), name, ..Default::default() };
         self.task(
             move |progress| {
-                if let Err(e) = modrinth::import_pack(&file, &mut instance, &skip, &progress) {
-                    let _ = store::recycle(&instance.dir());
-                    return Err(e);
+                match modrinth::import_pack(&file, &mut instance, &skip, &progress) {
+                    Ok(skipped) => Ok((instance, skipped)),
+                    Err(e) => {
+                        let _ = store::recycle(&instance.dir());
+                        Err(e)
+                    }
                 }
-                Ok(instance)
             },
-            |app, instance| {
+            |app, (instance, skipped)| {
                 app.settings.selected = instance.id.clone();
-                app.info(format!("{} ist bereit", instance.name));
+                app.info(if skipped == 0 { tf!("{} ist bereit", instance.name) } else { tf!("{name} ist bereit, {n} Dateien gibt es nur auf CurseForge"; name = instance.name, n = skipped) });
                 app.instances.push(instance);
                 app.save_instances();
                 app.save_settings();
@@ -644,13 +669,38 @@ impl eframe::App for App {
             self.play(false);
         }
 
+        let device = theme::device();
+        if device {
+            let all = ui.max_rect();
+            kit::plate(ui.painter(), all);
+            kit::plate_edge(ui.painter(), all);
+            kit::screws(ui.painter(), all, 13.0);
+            kit::groove(ui.painter(), pos2(all.left() + 26.0, 64.0), pos2(all.right() - 26.0, 64.0));
+        }
+        if !device {
+            ui.painter().rect_filled(ui.max_rect(), 0.0, theme::RAIL());
+            egui::Panel::left("side").exact_size(212.0).resizable(false).show_separator_line(false).frame(egui::Frame::new()).show(ui, |ui| self.side_bar(ui));
+        }
         egui::Panel::top("top")
-            .exact_size(64.0)
+            .exact_size(if device { 64.0 } else { 40.0 })
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(theme::RAIL()))
-            .show(ui, |ui| self.top_bar(ui));
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::BG())).show(ui, |ui| {
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT))
+            .show(ui, |ui| {
+                if device {
+                    self.top_bar(ui);
+                } else {
+                    let bar = ui.max_rect();
+                    window::drag_area(ui, bar);
+                    window::controls(ui, bar.right_top());
+                }
+            });
+        let sheet = if device {
+            egui::Frame::new()
+        } else {
+            egui::Frame::new().fill(theme::BG()).stroke(egui::Stroke::new(1.0, kit::edge())).corner_radius(12).outer_margin(egui::Margin { left: 0, right: 10, top: 0, bottom: 10 })
+        };
+        egui::CentralPanel::default().frame(sheet).show(ui, |ui| {
             let side = ((ui.available_width() - 1280.0) / 2.0).max(28.0) as i8;
             let now = ui.input(|i| i.time);
             if self.shown_page != self.page {
@@ -675,8 +725,59 @@ impl eframe::App for App {
 }
 
 impl App {
+    fn side_bar(&mut self, ui: &mut egui::Ui) {
+        let all = ui.max_rect();
+        window::drag_area(ui, Rect::from_min_size(all.min, vec2(all.width(), 58.0)));
+        theme::cookie(ui.painter(), pos2(all.left() + 20.0, all.top() + 18.0), 1.5);
+        ui.painter().text(pos2(all.left() + 53.0, all.top() + 30.0), Align2::LEFT_CENTER, "Kecks Client", theme::bold(15.0), theme::TEXT());
+        let row = |y: f32| Rect::from_min_size(pos2(all.left() + 10.0, y), vec2(all.width() - 20.0, 34.0));
+        let pending = self.selected().filter(|i| i.id == self.updates.0).map_or(0, |_| self.updates.1);
+        let signs = [(Page::Home, "start"), (Page::Instances, "stapel"), (Page::Mods, "puzzle"), (Page::Discover, "kompass"), (Page::Worlds, "welt"), (Page::Screenshots, "bild"), (Page::Console, "konsole")];
+        let mut y = all.top() + 66.0;
+        for (page, sign) in signs {
+            let name = Page::ALL.iter().find(|p| p.0 == page).map_or("", |p| tr(p.1));
+            let r = row(y);
+            if kit::flach::nav(ui, r, sign, name, self.page == page).clicked() {
+                self.page = page;
+            }
+            if page == Page::Mods && pending > 0 {
+                let text = ui.painter().layout_no_wrap(pending.to_string(), theme::bold(10.5), theme::ON_ACCENT());
+                let pill = Rect::from_center_size(r.right_center() - vec2(18.0, 0.0), vec2((text.size().x + 9.0).max(18.0), 17.0));
+                ui.painter().rect_filled(pill, 8.5, theme::ACCENT());
+                ui.painter().galley(pill.center() - text.size() / 2.0, text, theme::ON_ACCENT());
+            }
+            y += 37.0;
+        }
+        if kit::flach::nav(ui, row(all.bottom() - 98.0), "zahnrad", tr("Einstellungen"), self.page == Page::Settings).clicked() {
+            self.page = Page::Settings;
+        }
+        let r = Rect::from_min_size(pos2(all.left() + 10.0, all.bottom() - 58.0), vec2(all.width() - 20.0, 48.0));
+        let name = self.account.as_ref().map(|a| a.name.clone());
+        if name.is_none() {
+            if kit::flach::button(ui, r.shrink2(vec2(0.0, 5.0)), "", tr("Anmelden"), kit::flach::Kind::Main).clicked() {
+                self.page = Page::Skin;
+            }
+            return;
+        }
+        let name = name.unwrap_or_default();
+        let resp = ui.interact(r, ui.scope_id().with("account"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let hot = theme::fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus(), 0.12);
+        let on = theme::fade(ui.ctx(), resp.id.with("active"), self.page == Page::Skin, 0.18);
+        let p = ui.painter();
+        p.rect_filled(r, 8.0, kit::flach::soft(0.05 * hot + 0.09 * on));
+        let c = r.left_center() + vec2(24.0, 0.0);
+        p.circle_filled(c, 14.0, theme::ACCENT());
+        p.text(c, Align2::CENTER_CENTER, name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), theme::bold(14.0), theme::ON_ACCENT());
+        kit::flach::clipped(p, r.left_center() + vec2(48.0, -8.0), &name, theme::bold(13.5), r.width() - 58.0, theme::TEXT());
+        p.text(r.left_center() + vec2(48.0, 10.0), Align2::LEFT_CENTER, tr("Konto & Skin"), theme::font(11.5), theme::MUTED());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, self.page == Page::Skin, &name));
+        if resp.clicked() {
+            self.page = Page::Skin;
+        }
+    }
+
     fn top_bar(&mut self, ui: &mut egui::Ui) {
-        let bar = ui.max_rect();
+        let bar = if theme::device() { ui.max_rect().shrink2(vec2(12.0, 0.0)) } else { ui.max_rect() };
         window::drag_area(ui, bar);
         let mid = bar.center().y;
         theme::cookie(ui.painter(), pos2(bar.left() + 22.0, mid - 14.0), 1.75);
@@ -685,7 +786,7 @@ impl App {
 
         let right = bar.right() - window::CONTROLS_WIDTH - 10.0;
         let gear = Rect::from_center_size(pos2(right - 20.0, mid), vec2(38.0, 38.0));
-        if theme::icon_button(ui, gear, "Einstellungen", self.page == Page::Settings, theme::gear) {
+        if theme::icon_button(ui, gear, tr("Einstellungen"), self.page == Page::Settings, theme::gear) {
             self.page = Page::Settings;
         }
         let name = self.account.as_ref().map(|a| a.name.clone());
@@ -695,7 +796,7 @@ impl App {
         }
         window::controls(ui, bar.right_top());
 
-        let tabs: Vec<(Page, &str)> = Page::ALL.iter().filter(|p| p.0 != Page::Settings && p.0 != Page::Skin).map(|p| (p.0, p.1)).collect();
+        let tabs: Vec<(Page, &str)> = Page::ALL.iter().filter(|p| p.0 != Page::Settings && p.0 != Page::Skin).map(|p| (p.0, tr(p.1))).collect();
         let widths: Vec<f32> = tabs.iter().map(|t| ui.painter().layout_no_wrap(t.1.into(), theme::bold(14.0), theme::TEXT()).size().x + 28.0).collect();
         let total: f32 = widths.iter().sum::<f32>() + 4.0 * (tabs.len() - 1) as f32;
         let (left, right) = (logo.right() + 24.0, chip.rect.left() - 16.0);
@@ -728,7 +829,7 @@ impl App {
     fn status(&mut self, ctx: &egui::Context) {
         let current = if self.busy {
             let (label, done, total) = self.progress.get();
-            let text = if total > 0 { format!("{label}  {done} / {total}") } else { label };
+            let text = if total > 0 { tf!("{label}  {done} / {total}"; label = label, done = done, total = total) } else { label };
             Some((text, theme::TEXT(), Some(if total > 0 { done as f32 / total as f32 } else { -1.0 })))
         } else if let Some((message, error, at)) = &self.toast {
             let (message, error, at) = (message.clone(), *error, *at);
@@ -741,8 +842,8 @@ impl App {
             }
         } else if self.running {
             let text = match *self.ready.lock().unwrap() {
-                Some(t) => format!("Minecraft läuft, bereit nach {:.1} s", t.as_secs_f32()).replace('.', ","),
-                None => "Minecraft startet".into(),
+                Some(t) => tf!("Minecraft läuft, bereit nach {} s", format!("{:.1}", t.as_secs_f32()).replace('.', ",")),
+                None => tr("Minecraft startet").into(),
             };
             Some((text, theme::OK(), None))
         } else {

@@ -1,3 +1,5 @@
+use crate::lang::tr;
+use crate::tf;
 use serde::de::DeserializeOwned;
 use sha1::{Digest, Sha1};
 use std::fs;
@@ -40,6 +42,10 @@ pub fn get_bytes(url: &str) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+pub fn encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
 pub fn sha1_hex(data: &[u8]) -> String {
     Sha1::digest(data).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -72,14 +78,14 @@ impl Download {
     }
 
     fn try_fetch(&self) -> Result<()> {
-        let dir = self.path.parent().ok_or("Ungültiger Zielpfad")?;
-        fs::create_dir_all(dir).ctx("Ordner anlegen")?;
+        let dir = self.path.parent().ok_or(tr("Ungültiger Zielpfad"))?;
+        fs::create_dir_all(dir).ctx(tr("Ordner anlegen"))?;
         let mut part = self.path.clone().into_os_string();
         part.push(".part");
         let part = PathBuf::from(part);
         let mut res = AGENT.get(&self.url).call().ctx(&self.url)?;
         let mut reader = res.body_mut().as_reader();
-        let mut file = fs::File::create(&part).ctx("Datei anlegen")?;
+        let mut file = fs::File::create(&part).ctx(tr("Datei anlegen"))?;
         let mut hash = Sha1::new();
         let mut buf = vec![0; 64 * 1024];
         loop {
@@ -88,17 +94,17 @@ impl Download {
                 break;
             }
             hash.update(&buf[..n]);
-            file.write_all(&buf[..n]).ctx("Schreiben")?;
+            file.write_all(&buf[..n]).ctx(tr("Schreiben"))?;
         }
         drop(file);
         if let Some(want) = &self.sha1 {
             let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
             if !got.eq_ignore_ascii_case(want) {
                 let _ = fs::remove_file(&part);
-                return Err(format!("Prüfsumme falsch: {}", self.url));
+                return Err(tf!("Prüfsumme falsch: {}", self.url));
             }
         }
-        fs::rename(&part, &self.path).ctx("Umbenennen")
+        fs::rename(&part, &self.path).ctx(tr("Umbenennen"))
     }
 }
 

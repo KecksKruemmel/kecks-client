@@ -5,8 +5,9 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
 
-pub const JAR: &[u8] = include_bytes!("../assets/kecksclient.jar");
-pub const GAME: &str = "1.21.11";
+const JAR_1_21: &[u8] = include_bytes!("../assets/kecksclient.jar");
+const JAR_26_1: &[u8] = include_bytes!("../assets/kecksclient-26.1.jar");
+pub const GAME: &str = "1.21.11 / 26.1";
 const FILE: &str = "kecksclient.jar";
 
 pub struct Module {
@@ -20,7 +21,7 @@ const fn m(id: &'static str, name: &'static str, group: &'static str, default: b
     Module { id, name, group, default }
 }
 
-pub const MODULES: [Module; 76] = [
+pub const MODULES: [Module; 84] = [
     m("fps", "FPS", "HUD", true),
     m("cps", "CPS", "HUD", false),
     m("coords", "Koordinaten", "HUD", true),
@@ -53,6 +54,7 @@ pub const MODULES: [Module; 76] = [
     m("health", "Lebenspunkte", "HUD", false),
     m("item_count", "Item-Zähler", "HUD", false),
     m("light", "Lichtlevel", "HUD", false),
+    m("inventory_hud", "Inventar", "HUD", false),
     m("crosshair", "Fadenkreuz", "PvP", false),
     m("target_outline", "Ziel-Umriss", "PvP", false),
     m("ping_numbers", "Ping als Zahl", "PvP", true),
@@ -85,6 +87,13 @@ pub const MODULES: [Module; 76] = [
     m("no_pumpkin", "Kein Kürbisblick", "Optik", false),
     m("no_water", "Klares Unterwasser", "Optik", false),
     m("fixed_fov", "Fester Blickwinkel", "Optik", false),
+    m("cosmetics", "Kosmetik", "Optik", false),
+    m("chunk_borders", "Chunk-Grenzen", "Spiel", false),
+    m("nick_hider", "Nick-Versteck", "Spiel", false),
+    m("block_outline", "Block-Umriss", "Optik", false),
+    m("item_physics", "Item-Physik", "Optik", false),
+    m("damage_numbers", "Schadenszahlen", "PvP", false),
+    m("discord_presence", "Discord-Status", "Spiel", false),
     m("no_toasts", "Keine Hinweisfenster", "Spiel", false),
     m("chat_time", "Chat-Uhrzeit", "Spiel", false),
     m("freelook", "Freelook", "Spiel", false),
@@ -99,21 +108,32 @@ pub const MODULES: [Module; 76] = [
     m("block_entity_distance", "Kisten-Sichtweite", "Leistung", false),
 ];
 
+fn jar_for(version: &str) -> Option<&'static [u8]> {
+    if version == "1.21.11" {
+        Some(JAR_1_21)
+    } else if version == "26.1" || version.starts_with("26.1.") {
+        Some(JAR_26_1)
+    } else {
+        None
+    }
+}
+
 pub fn supported(instance: &Instance) -> bool {
-    instance.loader != Loader::Vanilla && instance.version == GAME
+    instance.loader != Loader::Vanilla && jar_for(&instance.version).is_some()
 }
 
 pub fn sync(instance: &Instance, enabled: bool, progress: &Progress) -> Result<()> {
     let mods = instance.dir().join("mods");
     let file = mods.join(FILE);
-    if !enabled || !supported(instance) {
+    let jar = jar_for(&instance.version).filter(|_| instance.loader != Loader::Vanilla);
+    let Some(jar) = jar.filter(|_| enabled) else {
         if file.exists() {
             fs::remove_file(&file).ctx("Kecks-Mod entfernen")?;
         }
         return Ok(());
-    }
-    if fs::read(&file).ok().as_deref() != Some(JAR) {
-        store::write_atomic(&file, JAR)?;
+    };
+    if fs::read(&file).ok().as_deref() != Some(jar) {
+        store::write_atomic(&file, jar)?;
     }
     let has_api = fs::read_dir(&mods)
         .into_iter()
@@ -155,13 +175,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn jar_is_a_fabric_mod() {
-        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(JAR)).unwrap();
-        let mut text = String::new();
-        std::io::Read::read_to_string(&mut zip.by_name("fabric.mod.json").unwrap(), &mut text).unwrap();
-        let meta: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(meta["id"], "kecksclient");
-        assert!(meta["depends"]["minecraft"].as_str().unwrap().contains(GAME));
+    fn jars_are_fabric_mods_for_their_version() {
+        for (jar, range) in [(JAR_1_21, "1.21.11"), (JAR_26_1, "26.1")] {
+            let mut zip = zip::ZipArchive::new(std::io::Cursor::new(jar)).unwrap();
+            let mut text = String::new();
+            std::io::Read::read_to_string(&mut zip.by_name("fabric.mod.json").unwrap(), &mut text).unwrap();
+            let meta: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(meta["id"], "kecksclient");
+            assert!(meta["depends"]["minecraft"].as_str().unwrap().contains(range));
+        }
+        assert!(jar_for("26.1.2").is_some() && jar_for("1.21.11").is_some());
+        assert!(jar_for("26.2").is_none() && jar_for("1.21.10").is_none());
     }
 
     #[test]

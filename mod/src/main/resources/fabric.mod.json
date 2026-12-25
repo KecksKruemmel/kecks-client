@@ -11,11 +11,11 @@
   "entrypoints": {
     "client": ["de.keckskruemmel.kecksclient.KecksClient"]
   },
-  "mixins": ["kecksclient.mixins.json"],
+  "mixins": ["kecksclient.mixins.json", "kecksclient.${mixin_set}.mixins.json"],
   "depends": {
     "fabricloader": ">=0.17",
-    "minecraft": "~1.21.11",
-    "java": ">=21",
+    "minecraft": "${minecraft_range}",
+    "java": ">=${java_level}",
     "fabric-api": "*"
   }
 }

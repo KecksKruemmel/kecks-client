@@ -1,4 +1,7 @@
-use crate::app::{App, Confirm, Page};
+use crate::app::{App, Confirm, Page, Source};
+use crate::curseforge;
+use crate::lang::tr;
+use crate::tf;
 use crate::content::{self, Entry};
 use crate::modrinth::{self, Kind};
 use crate::store::{self, Instance, Loader, ROOT};
@@ -31,11 +34,11 @@ fn size_text(bytes: u64) -> String {
 
 fn ago(secs: u64) -> String {
     match secs {
-        0..60 => "gerade eben".into(),
-        60..3600 => format!("vor {} Min.", secs / 60),
-        3600..86400 => format!("vor {} Std.", secs / 3600),
+        0..60 => tr("gerade eben").into(),
+        60..3600 => tf!("vor {} Min.", secs / 60),
+        3600..86400 => tf!("vor {} Std.", secs / 3600),
         86400..172800 => "gestern".into(),
-        _ => format!("vor {} Tagen", secs / 86400),
+        _ => tf!("vor {} Tagen", secs / 86400),
     }
 }
 
@@ -56,15 +59,21 @@ fn play_button(ui: &mut Ui, size: egui::Vec2) -> egui::Response {
     let (slot, resp) = ui.allocate_exact_size(size, Sense::click());
     let hot = theme::fade(ui.ctx(), resp.id.with("hot"), resp.hovered() || resp.has_focus(), 0.15);
     let rect = Rect::from_center_size(slot.center(), slot.size() * theme::press_scale(ui, &resp));
-    ui.painter().rect_filled(rect, theme::R_CONTROL, theme::ACCENT().lerp_to_gamma(theme::ACCENT_HI(), hot));
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, "SPIELEN", theme::pixel(26.0), theme::ON_ACCENT());
+    theme::raised(ui.painter(), rect, resp.is_pointer_button_down_on(), theme::ACCENT().lerp_to_gamma(theme::ACCENT_HI(), hot), true);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("SPIELEN"), theme::pixel(26.0), theme::ON_ACCENT());
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 fn play_progress(ui: &mut Ui, size: egui::Vec2, label: &str, fraction: Option<f32>) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter();
-    painter.rect_filled(rect, theme::R_CONTROL, theme::HOVER());
+    let full = rect;
+    let rect = if theme::device() { rect.shrink(4.0) } else { rect };
+    if theme::device() {
+        crate::kit::well(painter, full);
+    } else {
+        painter.rect_filled(rect, theme::R_CONTROL, theme::HOVER());
+    }
     match fraction {
         Some(f) => {
             let shown = theme::glide(ui.ctx(), egui::Id::unique("play-progress"), f, 0.3);
@@ -80,7 +89,7 @@ fn play_progress(ui: &mut Ui, size: egui::Vec2, label: &str, fraction: Option<f3
         }
     }
     let text = match fraction {
-        Some(f) => format!("{label}  {} %", (f * 100.0).round() as u32),
+        Some(f) => tf!("{label}  {} %", (f * 100.0).round() as u32; label = label),
         None => label.to_string(),
     };
     painter.text(rect.center(), Align2::CENTER_CENTER, text, theme::bold(15.0), theme::TEXT());
@@ -137,7 +146,7 @@ fn skeleton(ui: &mut Ui) {
     for n in 0..6 {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
         let painter = ui.painter();
-        painter.rect_filled(rect, theme::R_CARD, theme::CARD());
+        theme::slab(painter, rect, theme::CARD());
         painter.rect_filled(Rect::from_min_size(rect.min + vec2(12.0, 12.0), vec2(48.0, 48.0)), theme::R_CONTROL, shade);
         let width = rect.width() * [0.32, 0.24, 0.4, 0.28, 0.36, 0.22][n];
         painter.rect_filled(Rect::from_min_size(rect.min + vec2(74.0, 18.0), vec2(width, 12.0)), 6.0, shade);
@@ -182,10 +191,10 @@ impl App {
             self.refresh_server();
         }
         let Some(instance) = self.selected().cloned() else {
-            if empty(ui, "Noch keine Instanz", "Leg eine an und du bist in Sekunden im Spiel.", Some("Neue Instanz")) {
+            if empty(ui, tr("Noch keine Instanz"), tr("Leg eine an und du bist in Sekunden im Spiel."), Some(tr("Neue Instanz"))) {
                 self.editor = Some(Instance::default());
             }
-            if button(ui, "Instanz anlegen", vec2(0.0, 36.0), true).clicked() {
+            if button(ui, tr("Instanz anlegen"), vec2(0.0, 36.0), true).clicked() {
                 self.page = Page::Instances;
                 self.editor = Some(Instance::default());
             }
@@ -195,15 +204,15 @@ impl App {
         let (hero, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let painter = ui.painter_at(hero);
         let mods = content::list(&instance.dir().join("mods"), &[".jar"]).iter().filter(|m| m.enabled).count();
-        let mut chips = vec![(instance.label(), false), (format!("{mods} Mods"), false)];
+        let mut chips = vec![(instance.label(), false), (tf!("{mods} Mods"; mods = mods), false)];
         if self.settings.client_mod && crate::client_mod::supported(&instance) {
-            chips.push(("Kecks-Mod".into(), true));
+            chips.push((tr("Kecks-Mod").into(), true));
         }
         let ram = if instance.ram_mb > 0 { instance.ram_mb } else { self.settings.ram_mb };
         chips.push((format!("{} GB RAM", ram / 1024), false));
         let played = match instance.last_played {
-            0 => "Noch nie gespielt".to_string(),
-            t => format!("Zuletzt gespielt {}", ago(crate::auth::now().saturating_sub(t))),
+            0 => tr("Noch nie gespielt").to_string(),
+            t => tf!("Zuletzt gespielt {}", ago(crate::auth::now().saturating_sub(t))),
         };
         let shot = if self.settings.hero_shots { content::list(&instance.dir().join("screenshots"), &[".png"]).pop() } else { None };
         let texture = shot.and_then(|s| self.images.get(ui.ctx(), &s.path.to_string_lossy(), 1600));
@@ -225,7 +234,7 @@ impl App {
                 (hero.left() + 40.0, hero.center().y, None)
             }
             None => {
-                painter.rect_filled(hero, theme::R_CARD, theme::CARD());
+                painter.rect_filled(hero, theme::R_CARD, if theme::device() { theme::RAIL() } else { theme::CARD() });
                 let px = (hero.height() * 0.62 / 16.0).min(hero.width() * 0.4 / 23.0).floor();
                 let art = pos2(hero.right() - 23.0 * px - 40.0, hero.center().y - 8.0 * px);
                 let eaten = self.cookie_progress(ui);
@@ -234,12 +243,15 @@ impl App {
                 (hero.left() + 44.0, hero.center().y, Some((art, px)))
             }
         };
+        if theme::device() {
+            crate::kit::bezel(&painter, hero);
+        }
         let max_text = art.map_or(hero.width() * 0.6, |(a, _)| a.x - left - 40.0);
         let (ink, soft) = if texture.is_some() { (Color32::from_rgb(0xf5, 0xea, 0xdb), Color32::from_rgb(0xd6, 0xc4, 0xb2)) } else { (theme::TEXT(), theme::MUTED()) };
         let title = painter.layout(instance.name.clone(), theme::pixel(48.0), ink, max_text);
         let block = title.size().y + 172.0;
         let mut y = top_block - block / 2.0;
-        painter.text(pos2(left, y), Align2::LEFT_TOP, "Ausgewählte Instanz", theme::font(13.0), soft);
+        painter.text(pos2(left, y), Align2::LEFT_TOP, tr("Ausgewählte Instanz"), theme::font(13.0), soft);
         y += 22.0;
         let title_h = title.size().y;
         painter.galley(pos2(left, y), title, ink);
@@ -263,7 +275,7 @@ impl App {
         let mut overlay = ui.new_child(egui::UiBuilder::new().max_rect(play.expand2(vec2(220.0, 0.0)).with_min_x(play.left())));
         overlay.horizontal(|ui| {
             if self.running {
-                if button(ui, "Beenden", play.size(), false).clicked() {
+                if button(ui, tr("Beenden"), play.size(), false).clicked() {
                     self.stop_game();
                 }
             } else if self.busy {
@@ -292,12 +304,12 @@ impl App {
             if self.settings.home_skin {
                 let (stage, _) = ui.allocate_exact_size(vec2(150.0, 204.0), Sense::hover());
                 let anim = self.settings.skin_anim.clone();
-                if self.skin_stage(ui, stage, &anim, false).on_hover_text("Konto & Skin").clicked() {
+                if self.skin_stage(ui, stage, &anim, false).on_hover_text(tr("Konto & Skin")).clicked() {
                     self.page = Page::Skin;
                 }
                 ui.add_space(14.0);
             }
-            let library = ui.available_width() - server_width - 18.0;
+            let library = ui.available_width() - server_width - 18.0 - 2.0 * ui.spacing().item_spacing.x;
             ui.allocate_ui_with_layout(vec2(library, 156.0), Layout::top_down(Align::Min), |ui| self.library(ui));
             ui.add_space(18.0);
             ui.allocate_ui_with_layout(vec2(server_width, 156.0), Layout::top_down(Align::Min), |ui| self.server_card(ui));
@@ -334,9 +346,9 @@ impl App {
 
     fn library(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Deine Instanzen").font(theme::bold(16.0)));
+            ui.label(RichText::new(tr("Deine Instanzen")).font(theme::bold(16.0)));
             right(ui, |ui| {
-                if ui.link(muted("Alle verwalten")).clicked() {
+                if ui.link(muted(tr("Alle verwalten"))).clicked() {
                     self.page = Page::Instances;
                 }
             });
@@ -352,7 +364,7 @@ impl App {
                     let lift = theme::fade(ui.ctx(), resp.id.with("active"), active, 0.2);
                     let rect = Rect::from_center_size(slot.center() - vec2(0.0, 2.0 * hot), slot.size() * theme::press_scale(ui, &resp));
                     let painter = ui.painter();
-                    painter.rect_filled(rect, theme::R_CARD, theme::CARD().lerp_to_gamma(theme::HOVER(), hot));
+                    theme::slab(painter, rect, theme::CARD().lerp_to_gamma(theme::HOVER(), hot));
                     if lift > 0.0 {
                         painter.rect_stroke(rect, theme::R_CARD, egui::Stroke::new(2.0, theme::ACCENT().gamma_multiply(lift)), egui::StrokeKind::Inside);
                     }
@@ -360,7 +372,7 @@ impl App {
                     let name = painter.layout(instance.name.clone(), theme::bold(15.0), theme::TEXT(), rect.width() - 28.0);
                     painter.galley(pos2(rect.left() + 14.0, rect.bottom() - 34.0 - name.size().y), name, theme::TEXT());
                     painter.text(pos2(rect.left() + 14.0, rect.bottom() - 14.0), Align2::LEFT_BOTTOM, format!("Minecraft {}", instance.version), theme::font(12.5), theme::MUTED());
-                    let resp = resp.on_hover_text("Doppelklick startet").on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let resp = resp.on_hover_text(tr("Doppelklick startet")).on_hover_cursor(egui::CursorIcon::PointingHand);
                     if resp.clicked() || resp.double_clicked() {
                         self.settings.selected = instance.id.clone();
                         self.save_settings();
@@ -374,7 +386,7 @@ impl App {
                 let hot = resp.hovered();
                 ui.painter().rect_stroke(rect, theme::R_CARD, egui::Stroke::new(1.5, if hot { theme::ACCENT() } else { theme::LINE() }), egui::StrokeKind::Inside);
                 ui.painter().text(rect.center() - vec2(0.0, 10.0), Align2::CENTER_CENTER, "+", theme::font(30.0), if hot { theme::ACCENT() } else { theme::MUTED() });
-                ui.painter().text(rect.center() + vec2(0.0, 20.0), Align2::CENTER_CENTER, "Neu", theme::bold(13.0), if hot { theme::TEXT() } else { theme::MUTED() });
+                ui.painter().text(rect.center() + vec2(0.0, 20.0), Align2::CENTER_CENTER, tr("Neu"), theme::bold(13.0), if hot { theme::TEXT() } else { theme::MUTED() });
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.editor = Some(Instance::default());
                 }
@@ -384,9 +396,9 @@ impl App {
 
     fn server_card(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Server").font(theme::bold(16.0)));
+            ui.label(RichText::new(tr("Server")).font(theme::bold(16.0)));
             right(ui, |ui| {
-                if ui.link(muted("Ändern")).clicked() {
+                if ui.link(muted(tr("Ändern"))).clicked() {
                     self.page = Page::Settings;
                     self.section = crate::settings_ui::Section::General;
                 }
@@ -398,9 +410,9 @@ impl App {
             ui.set_height(78.0);
             ui.label(RichText::new(&self.settings.server).font(theme::bold(16.0)));
             let (color, text, ping) = match &self.server {
-                Some(Ok(s)) => (theme::OK(), format!("{} von {} online", s.online, s.max), format!("{} ms", s.millis)),
-                Some(Err(_)) => (theme::DANGER(), "Nicht erreichbar".to_string(), String::new()),
-                None => (theme::MUTED(), "Wird geprüft".to_string(), String::new()),
+                Some(Ok(s)) => (theme::OK(), tf!("{} von {} online", s.online, s.max), format!("{} ms", s.millis)),
+                Some(Err(_)) => (theme::DANGER(), tr("Nicht erreichbar").to_string(), String::new()),
+                None => (theme::MUTED(), tr("Wird geprüft").to_string(), String::new()),
             };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(text).color(color));
@@ -410,7 +422,7 @@ impl App {
             });
             ui.add_space(2.0);
             ui.add_enabled_ui(!self.busy && !self.running, |ui| {
-                if button(ui, "Beitreten", vec2(ui.available_width(), 32.0), false).clicked() {
+                if button(ui, tr("Beitreten"), vec2(ui.available_width(), 32.0), false).clicked() {
                     self.play(true);
                 }
             });
@@ -418,13 +430,13 @@ impl App {
     }
 
     fn instances_page(&mut self, ui: &mut Ui) {
-        let sub = format!("{} Instanzen", self.instances.len());
-        head(ui, "Instanzen", &sub, |ui| {
-            if button(ui, "Neue Instanz", vec2(0.0, 34.0), true).clicked() {
+        let sub = tf!("{} Instanzen", self.instances.len());
+        head(ui, tr("Instanzen"), &sub, |ui| {
+            if button(ui, tr("Neue Instanz"), vec2(0.0, 34.0), true).clicked() {
                 self.editor = Some(Instance::default());
             }
-            if button(ui, ".mrpack importieren", vec2(0.0, 34.0), false).clicked()
-                && let Some(file) = rfd::FileDialog::new().add_filter("Modrinth-Modpack", &["mrpack"]).pick_file()
+            if button(ui, tr(".mrpack importieren"), vec2(0.0, 34.0), false).clicked()
+                && let Some(file) = rfd::FileDialog::new().add_filter(tr("Modrinth-Modpack"), &["mrpack"]).pick_file()
             {
                 self.choose_pack(move |_| Ok(file), String::new());
             }
@@ -454,25 +466,25 @@ impl App {
                             ui.add(egui::Label::new(RichText::new(&instance.name).font(theme::bold(17.0))).truncate());
                             let mods = content::list(&instance.dir().join("mods"), &[".jar"]).len();
                             let ram = if instance.ram_mb > 0 { format!(", {} GB RAM", instance.ram_mb / 1024) } else { String::new() };
-                            ui.label(muted(format!("Minecraft {}, {mods} Mods{ram}", instance.version)));
+                            ui.label(muted(tf!("Minecraft {}, {mods} Mods{ram}", instance.version; mods = mods, ram = ram)));
                             ui.add_space(8.0);
                             ui.horizontal(|ui| {
                                 ui.add_enabled_ui(!self.busy && !self.running, |ui| {
-                                    if button(ui, "Spielen", vec2(84.0, 30.0), true).clicked() {
+                                    if button(ui, tr("Spielen"), vec2(84.0, 30.0), true).clicked() {
                                         self.settings.selected = instance.id.clone();
                                         self.save_settings();
                                         self.play(false);
                                     }
                                 });
                                 right(ui, |ui| {
-                                    ui.menu_button("Mehr", |ui| {
-                                        if ui.button("Bearbeiten").clicked() {
+                                    ui.menu_button(tr("Mehr"), |ui| {
+                                        if ui.button(tr("Bearbeiten")).clicked() {
                                             self.editor = Some(instance.clone());
                                         }
-                                        if ui.button("Ordner öffnen").clicked() {
+                                        if ui.button(tr("Ordner öffnen")).clicked() {
                                             store::open_dir(&instance.dir());
                                         }
-                                        if ui.button(RichText::new("Löschen").color(theme::DANGER())).clicked() {
+                                        if ui.button(RichText::new(tr("Löschen")).color(theme::DANGER())).clicked() {
                                             self.confirm = Some(Confirm::DeleteInstance(instance.id.clone()));
                                         }
                                     });
@@ -498,20 +510,20 @@ impl App {
         let active = mods.iter().filter(|m| m.enabled).count();
         let modded = instance.loader != Loader::Vanilla;
         let free = !self.busy && !self.running && modded;
-        head(ui, "Mods", &format!("{} Mods, {active} aktiv", mods.len()), |ui| {
+        head(ui, tr("Mods"), &tf!("{} Mods, {active} aktiv", mods.len(); active = active), |ui| {
             ui.add_enabled_ui(modded, |ui| {
-                if button(ui, "Mods suchen", vec2(0.0, 34.0), !mods.is_empty()).clicked() {
+                if button(ui, tr("Mods suchen"), vec2(0.0, 34.0), !mods.is_empty()).clicked() {
                     self.page = Page::Discover;
                     self.kind = Kind::Mod;
                 }
             });
             ui.add_enabled_ui(free, |ui| {
-                if button(ui, "Alle aktualisieren", vec2(0.0, 34.0), false).clicked() {
+                if button(ui, tr("Alle aktualisieren"), vec2(0.0, 34.0), false).clicked() {
                     self.update_all(instance.clone());
                 }
             });
-            if button(ui, "Datei hinzufügen", vec2(0.0, 34.0), false).clicked()
-                && let Some(files) = rfd::FileDialog::new().add_filter("Mod", &["jar"]).pick_files()
+            if button(ui, tr("Datei hinzufügen"), vec2(0.0, 34.0), false).clicked()
+                && let Some(files) = rfd::FileDialog::new().add_filter(tr("Mod"), &["jar"]).pick_files()
             {
                 for file in files {
                     let result = content::add_file(&file, &dir);
@@ -521,13 +533,13 @@ impl App {
             self.instance_picker(ui, 220.0);
         });
         if !modded {
-            if empty(ui, "Vanilla bleibt vanilla", "Stell die Instanz auf Fabric oder Quilt, dann laufen hier Mods.", Some("Instanz bearbeiten")) {
+            if empty(ui, tr("Vanilla bleibt vanilla"), tr("Stell die Instanz auf Fabric oder Quilt, dann laufen hier Mods."), Some(tr("Instanz bearbeiten"))) {
                 self.editor = Some(instance.clone());
             }
             return;
         }
         if mods.is_empty() {
-            if empty(ui, "Noch keine Mods", "Fertige Pakete für Performance, PvP, Komfort und Optik findest du unter Entdecken.", Some("Pakete ansehen")) {
+            if empty(ui, tr("Noch keine Mods"), tr("Fertige Pakete für Performance, PvP, Komfort und Optik findest du unter Entdecken."), Some(tr("Pakete ansehen"))) {
                 self.page = Page::Discover;
                 self.kind = Kind::Mod;
             }
@@ -541,10 +553,10 @@ impl App {
             theme::card().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(if n == 1 { "1 Update verfügbar".to_string() } else { format!("{n} Updates verfügbar") }).font(theme::bold(15.0)).color(theme::ACCENT()));
+                    ui.label(RichText::new(if n == 1 { tr("1 Update verfügbar").to_string() } else { tf!("{n} Updates verfügbar"; n = n) }).font(theme::bold(15.0)).color(theme::ACCENT()));
                     right(ui, |ui| {
                         ui.add_enabled_ui(free, |ui| {
-                            if button(ui, "Jetzt aktualisieren", vec2(0.0, 32.0), true).clicked() {
+                            if button(ui, tr("Jetzt aktualisieren"), vec2(0.0, 32.0), true).clicked() {
                                 self.update_all(instance.clone());
                             }
                         });
@@ -563,7 +575,7 @@ impl App {
                     }
                     ui.label(RichText::new(&entry.name).color(if entry.enabled { theme::TEXT() } else { theme::MUTED() }));
                     right(ui, |ui| {
-                        if ui.add_enabled(!self.running, egui::Button::new("Entfernen")).clicked() {
+                        if ui.add_enabled(!self.running, egui::Button::new(tr("Entfernen"))).clicked() {
                             self.confirm = Some(Confirm::DeleteFile(entry.path.clone()));
                         }
                         ui.label(muted(size_text(entry.size)));
@@ -575,15 +587,24 @@ impl App {
 
     fn discover(&mut self, ui: &mut Ui) {
         let label = self.selected().map(Instance::label).unwrap_or_default();
-        let mut again = self.searched.as_ref() != Some(&(self.kind, label));
-        head(ui, "Entdecken", "Mods, Shader und Modpacks von Modrinth", |ui| {
+        let mut again = self.searched.as_ref() != Some(&(self.kind, label, self.source));
+        head(ui, tr("Entdecken"), tr("Mods, Shader und Modpacks von Modrinth und CurseForge"), |ui| {
             if self.kind != Kind::Modpack {
                 self.instance_picker(ui, 220.0);
             }
         });
         ui.horizontal(|ui| {
+            for (source, name) in [(Source::Modrinth, "Modrinth"), (Source::CurseForge, "CurseForge")] {
+                if theme::chip(ui, name, self.source == source).clicked() && self.source != source {
+                    self.source = source;
+                    self.category = None;
+                }
+            }
+        });
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
             for (kind, name) in Kind::ALL {
-                if theme::chip(ui, name, self.kind == kind).clicked() && self.kind != kind {
+                if theme::chip(ui, tr(name), self.kind == kind).clicked() && self.kind != kind {
                     self.kind = kind;
                     again = true;
                 }
@@ -591,35 +612,41 @@ impl App {
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            let field = ui.add(
+            let field = theme::field(
+                ui,
                 egui::TextEdit::singleline(&mut self.query)
-                    .hint_text("Auf Modrinth suchen und Enter drücken")
+                    .hint_text(if self.source == Source::Modrinth { tr("Auf Modrinth suchen und Enter drücken") } else { tr("Auf CurseForge suchen und Enter drücken") })
                     .desired_width(ui.available_width() - 160.0)
                     .margin(egui::Margin::symmetric(12, 8)),
             );
             again |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             let before = self.sort;
-            egui::ComboBox::from_id_salt("sort").width(140.0).selected_text(modrinth::SORTS.iter().find(|s| s.0 == self.sort).map_or("", |s| s.1)).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("sort").width(140.0).selected_text(modrinth::SORTS.iter().find(|s| s.0 == self.sort).map_or("", |s| tr(s.1))).show_ui(ui, |ui| {
                 for (id, name) in modrinth::SORTS {
-                    ui.selectable_value(&mut self.sort, id, name);
+                    ui.selectable_value(&mut self.sort, id, tr(name));
                 }
             });
             again |= before != self.sort;
         });
-        if self.kind == Kind::Mod {
+        if self.kind == Kind::Mod && self.source == Source::Modrinth {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if theme::chip(ui, "Alle", self.category.is_none()).clicked() && self.category.is_some() {
+                if theme::chip(ui, tr("Alle"), self.category.is_none()).clicked() && self.category.is_some() {
                     self.category = None;
                     again = true;
                 }
                 for (id, name) in modrinth::CATEGORIES {
-                    if theme::chip(ui, name, self.category == Some(id)).clicked() {
+                    if theme::chip(ui, tr(name), self.category == Some(id)).clicked() {
                         self.category = if self.category == Some(id) { None } else { Some(id) };
                         again = true;
                     }
                 }
             });
+        }
+        if self.source == Source::CurseForge && !curseforge::has_key() {
+            ui.add_space(8.0);
+            self.cf_key_card(ui);
+            return;
         }
         if again {
             self.search();
@@ -632,17 +659,17 @@ impl App {
         if let Some(error) = self.search_error.clone() {
             theme::card().show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Modrinth antwortet gerade nicht").font(theme::bold(15.0)));
+                ui.label(RichText::new(if self.source == Source::Modrinth { tr("Modrinth antwortet gerade nicht") } else { tr("CurseForge antwortet gerade nicht") }).font(theme::bold(15.0)));
                 ui.label(muted(error));
                 ui.add_space(8.0);
-                if button(ui, "Erneut versuchen", vec2(150.0, 32.0), true).clicked() {
+                if button(ui, tr("Erneut versuchen"), vec2(150.0, 32.0), true).clicked() {
                     self.search();
                 }
             });
             return;
         }
         if self.hits.is_empty() {
-            let text = if self.query.trim().is_empty() { "Hier ist noch nichts.".to_string() } else { format!("Keine Treffer für „{}“.", self.query.trim()) };
+            let text = if self.query.trim().is_empty() { tr("Hier ist noch nichts.").to_string() } else { tf!("Keine Treffer für „{}“.", self.query.trim()) };
             ui.add_space(24.0);
             ui.vertical_centered(|ui| ui.label(muted(text)));
             return;
@@ -661,16 +688,16 @@ impl App {
                         ui.set_width((ui.available_width() - 130.0).max(100.0));
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&hit.title).font(theme::bold(15.0)));
-                            ui.label(muted(format!("von {}, {} Downloads", hit.author, count(hit.downloads))));
+                            ui.label(muted(tf!("von {}, {} Downloads", hit.author, count(hit.downloads))));
                         });
                         ui.add(egui::Label::new(muted(&hit.description)).truncate());
                     });
                     right(ui, |ui| {
                         if self.installed.contains(&hit.project_id) {
-                            ui.add_sized(vec2(100.0, 32.0), egui::Label::new(RichText::new("Installiert").color(theme::OK())));
+                            ui.add_sized(vec2(100.0, 32.0), egui::Label::new(RichText::new(tr("Installiert")).color(theme::OK())));
                             return;
                         }
-                        let label = if self.kind == Kind::Modpack { "Auswählen" } else { "Installieren" };
+                        let label = if self.kind == Kind::Modpack { tr("Auswählen") } else { tr("Installieren") };
                         ui.add_enabled_ui(!self.busy && !self.running, |ui| {
                             if button(ui, label, vec2(100.0, 32.0), false).clicked() {
                                 self.install(&hit);
@@ -690,14 +717,14 @@ impl App {
         let mut saved: Vec<Entry> = content::list(&backups, &[".zip"]);
         saved.reverse();
         let free = !self.busy && !self.running;
-        head(ui, "Welten", &format!("{} Welten, {} Sicherungen", worlds.len(), saved.len()), |ui| {
-            if button(ui, "Ordner öffnen", vec2(0.0, 34.0), false).clicked() {
+        head(ui, tr("Welten"), &tf!("{} Welten, {} Sicherungen", worlds.len(), saved.len()), |ui| {
+            if button(ui, tr("Ordner öffnen"), vec2(0.0, 34.0), false).clicked() {
                 store::open_dir(&saves);
             }
             self.instance_picker(ui, 220.0);
         });
         if worlds.is_empty() && saved.is_empty() {
-            if empty(ui, "Noch keine Welten", "Erstell im Spiel eine Welt, dann kannst du sie hier sichern.", Some("Spielen")) && free {
+            if empty(ui, tr("Noch keine Welten"), tr("Erstell im Spiel eine Welt, dann kannst du sie hier sichern."), Some(tr("Spielen"))) && free {
                 self.play(false);
             }
             return;
@@ -707,17 +734,17 @@ impl App {
                 row(ui, |ui| {
                     ui.label(RichText::new(&world.name).font(theme::bold(15.0)));
                     right(ui, |ui| {
-                        if ui.add_enabled(free, egui::Button::new("Löschen")).clicked() {
+                        if ui.add_enabled(free, egui::Button::new(tr("Löschen"))).clicked() {
                             self.confirm = Some(Confirm::DeleteFile(world.path.clone()));
                         }
-                        if ui.add_enabled(free, egui::Button::new("Sichern")).clicked() {
+                        if ui.add_enabled(free, egui::Button::new(tr("Sichern"))).clicked() {
                             let (id, world) = (instance.id.clone(), world.clone());
                             self.task(
                                 move |p| {
-                                    p.set("Welt sichern", 0, 0);
+                                    p.set(tr("Welt sichern"), 0, 0);
                                     content::backup_world(&id, &world)
                                 },
-                                |app, _| app.info("Welt gesichert"),
+                                |app, _| app.info(tr("Welt gesichert")),
                             );
                         }
                     });
@@ -725,23 +752,23 @@ impl App {
             }
             if !saved.is_empty() {
                 ui.add_space(8.0);
-                ui.label(RichText::new("Sicherungen").font(theme::bold(16.0)));
+                ui.label(RichText::new(tr("Sicherungen")).font(theme::bold(16.0)));
             }
             for backup in &saved {
                 row(ui, |ui| {
                     ui.label(backup.name.trim_end_matches(".zip").rsplit_once("__").map_or(backup.name.as_str(), |s| s.0));
                     right(ui, |ui| {
-                        if ui.button("Löschen").clicked() {
+                        if ui.button(tr("Löschen")).clicked() {
                             self.confirm = Some(Confirm::DeleteFile(backup.path.clone()));
                         }
-                        if ui.add_enabled(free, egui::Button::new("Wiederherstellen")).clicked() {
+                        if ui.add_enabled(free, egui::Button::new(tr("Wiederherstellen"))).clicked() {
                             let (file, saves) = (backup.path.clone(), saves.clone());
                             self.task(
                                 move |p| {
-                                    p.set("Welt wiederherstellen", 0, 0);
+                                    p.set(tr("Welt wiederherstellen"), 0, 0);
                                     content::restore_world(&file, &saves)
                                 },
-                                |app, name| app.info(format!("Wiederhergestellt als {name}")),
+                                |app, name| app.info(tf!("Wiederhergestellt als {name}"; name = name)),
                             );
                         }
                         ui.label(muted(size_text(backup.size)));
@@ -756,14 +783,14 @@ impl App {
         let dir = instance.dir().join("screenshots");
         let mut shots = content::list(&dir, &[".png"]);
         shots.reverse();
-        head(ui, "Screenshots", &format!("{} Bilder", shots.len()), |ui| {
-            if button(ui, "Ordner öffnen", vec2(0.0, 34.0), false).clicked() {
+        head(ui, tr("Screenshots"), &tf!("{} Bilder", shots.len()), |ui| {
+            if button(ui, tr("Ordner öffnen"), vec2(0.0, 34.0), false).clicked() {
                 store::open_dir(&dir);
             }
             self.instance_picker(ui, 220.0);
         });
         if shots.is_empty() {
-            empty(ui, "Noch keine Screenshots", "Drück im Spiel F2, dann landen die Bilder hier.", None);
+            empty(ui, tr("Noch keine Screenshots"), tr("Drück im Spiel F2, dann landen die Bilder hier."), None);
             return;
         }
         let columns = (ui.available_width() / 270.0).floor().max(1.0) as usize;
@@ -774,11 +801,11 @@ impl App {
                 ui.horizontal(|ui| {
                     for shot in shots.iter().skip(line * columns).take(columns) {
                         let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
-                        ui.painter().rect_filled(rect, theme::R_CARD, theme::CARD());
+                        theme::slab(ui.painter(), rect, theme::CARD());
                         if let Some(tex) = self.images.get(ui.ctx(), &shot.path.to_string_lossy(), 480) {
                             egui::Image::new((tex.id(), rect.size())).corner_radius(theme::R_CARD).paint_at(ui, rect);
                         }
-                        let resp = resp.on_hover_text(format!("{}\nKlick öffnet, Rechtsklick löscht", shot.name));
+                        let resp = resp.on_hover_text(tf!("{}\nKlick öffnet, Rechtsklick löscht", shot.name));
                         if resp.clicked() {
                             store::open(&shot.path.to_string_lossy());
                         }
@@ -795,13 +822,13 @@ impl App {
         if let Some((code, url)) = self.login.clone() {
             theme::card().show(ui, |ui| {
                 if code.is_empty() {
-                    ui.label("Hole Anmeldecode");
+                    ui.label(tr("Hole Anmeldecode"));
                 } else {
-                    ui.label("Gib diesen Code auf der Microsoft-Seite ein (er liegt schon in der Zwischenablage):");
+                    ui.label(tr("Gib diesen Code auf der Microsoft-Seite ein (er liegt schon in der Zwischenablage):"));
                     ui.label(RichText::new(code).font(theme::bold(36.0)).color(theme::ACCENT()));
                     ui.hyperlink(url);
                 }
-                if ui.button("Abbrechen").clicked() {
+                if ui.button(tr("Abbrechen")).clicked() {
                     self.login_generation.fetch_add(1, Ordering::SeqCst);
                     self.login = None;
                 }
@@ -818,15 +845,15 @@ impl App {
                 let (rect, _) = ui.allocate_exact_size(vec2(300.0, 400.0), Sense::hover());
                 let anim = self.settings.skin_anim.clone();
                 self.skin_stage(ui, rect.shrink2(vec2(20.0, 16.0)), &anim, true);
-                ui.label(muted("Ziehen zum Drehen"));
+                ui.label(muted(tr("Ziehen zum Drehen")));
             });
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 let Some(account) = &account else {
-                    ui.label(RichText::new("Noch nicht angemeldet").font(theme::pixel(26.0)));
-                    ui.label(muted("Du brauchst ein Microsoft-Konto mit Minecraft: Java Edition. Das Passwort sieht nur Microsoft."));
+                    ui.label(RichText::new(tr("Noch nicht angemeldet")).font(theme::pixel(26.0)));
+                    ui.label(muted(tr("Du brauchst ein Microsoft-Konto mit Minecraft: Java Edition. Das Passwort sieht nur Microsoft.")));
                     ui.add_space(12.0);
-                    if button(ui, "Mit Microsoft anmelden", vec2(220.0, 38.0), true).clicked() {
+                    if button(ui, tr("Mit Microsoft anmelden"), vec2(220.0, 38.0), true).clicked() {
                         self.start_login();
                     }
                     ui.add_space(22.0);
@@ -834,23 +861,23 @@ impl App {
                     return;
                 };
                 ui.label(RichText::new(&account.name).font(theme::bold(26.0)));
-                ui.label(muted("Microsoft-Konto"));
+                ui.label(muted(tr("Microsoft-Konto")));
                 ui.add_space(12.0);
-                ui.checkbox(&mut self.slim, "Schmale Arme");
+                ui.checkbox(&mut self.slim, tr("Schmale Arme"));
                 ui.add_enabled_ui(!self.busy, |ui| {
-                    if button(ui, "Skin hochladen", vec2(180.0, 34.0), true).clicked()
-                        && let Some(file) = rfd::FileDialog::new().add_filter("Skin", &["png"]).pick_file()
+                    if button(ui, tr("Skin hochladen"), vec2(180.0, 34.0), true).clicked()
+                        && let Some(file) = rfd::FileDialog::new().add_filter(tr("Skin"), &["png"]).pick_file()
                     {
                         self.change_skin(Some(file));
                     }
-                    if button(ui, "Standard-Skin", vec2(180.0, 34.0), false).clicked() {
+                    if button(ui, tr("Standard-Skin"), vec2(180.0, 34.0), false).clicked() {
                         self.change_skin(None);
                     }
                 });
                 ui.add_space(22.0);
                 self.anim_picker(ui);
                 ui.add_space(22.0);
-                if ui.button("Abmelden").clicked() {
+                if ui.button(tr("Abmelden")).clicked() {
                     crate::auth::logout();
                     crate::app::forget_skin();
                     self.account = None;
@@ -862,7 +889,7 @@ impl App {
     }
 
     fn anim_picker(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Animation").font(theme::bold(15.0)));
+        ui.label(RichText::new(tr("Animation")).font(theme::bold(15.0)));
         ui.add_space(6.0);
         let mut picked = None;
         ui.horizontal_wrapped(|ui| {
@@ -879,9 +906,9 @@ impl App {
         ui.add_space(8.0);
         let changed = ui
             .horizontal(|ui| {
-                let changed = theme::switch(ui, &mut self.settings.home_skin, "Auf der Startseite zeigen").changed();
+                let changed = theme::switch(ui, &mut self.settings.home_skin, tr("Auf der Startseite zeigen")).changed();
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("Auf der Startseite zeigen").color(theme::TEXT()));
+                ui.label(egui::RichText::new(tr("Auf der Startseite zeigen")).color(theme::TEXT()));
                 changed
             })
             .inner;
@@ -921,27 +948,27 @@ impl App {
         let lines: Vec<String> = self.console.lock().unwrap().iter().cloned().collect();
         let crashes = self.selected().map(|i| i.dir().join("crash-reports"));
         let sub = match (self.running, lines.len()) {
-            (true, _) => "Minecraft läuft".to_string(),
-            (false, 0) => "Live-Ausgabe von Minecraft".to_string(),
-            (false, n) => format!("{n} Zeilen vom letzten Start"),
+            (true, _) => tr("Minecraft läuft").to_string(),
+            (false, 0) => tr("Live-Ausgabe von Minecraft").to_string(),
+            (false, n) => tf!("{n} Zeilen vom letzten Start"; n = n),
         };
-        head(ui, "Konsole", &sub, |ui| {
+        head(ui, tr("Konsole"), &sub, |ui| {
             if !lines.is_empty() {
-                if button(ui, "Kopieren", vec2(0.0, 34.0), false).clicked() {
+                if button(ui, tr("Kopieren"), vec2(0.0, 34.0), false).clicked() {
                     ui.ctx().copy_text(lines.join("\n"));
                 }
-                if button(ui, "Leeren", vec2(0.0, 34.0), false).clicked() {
+                if button(ui, tr("Leeren"), vec2(0.0, 34.0), false).clicked() {
                     self.console.lock().unwrap().clear();
                 }
             }
             if let Some(dir) = crashes.filter(|d| d.is_dir())
-                && button(ui, "Absturzberichte", vec2(0.0, 34.0), false).clicked()
+                && button(ui, tr("Absturzberichte"), vec2(0.0, 34.0), false).clicked()
             {
                 store::open_dir(&dir);
             }
         });
         if lines.is_empty() {
-            empty(ui, "Noch still hier", "Sobald Minecraft startet, siehst du hier live, was passiert.", None);
+            empty(ui, tr("Noch still hier"), tr("Sobald Minecraft startet, siehst du hier live, was passiert."), None);
             return;
         }
         let height = ui.text_style_height(&egui::TextStyle::Monospace);
@@ -967,10 +994,10 @@ impl App {
                 ui.label(RichText::new(&pick.name).font(theme::bold(18.0)));
                 let on = pick.files.iter().filter(|f| f.1).count();
                 ui.horizontal(|ui| {
-                    ui.label(muted(format!("{on} von {} Dateien", pick.files.len())));
+                    ui.label(muted(tf!("{on} von {} Dateien", pick.files.len(); on = on)));
                     right(ui, |ui| {
                         let all = on == pick.files.len();
-                        if ui.link(muted(if all { "Keine" } else { "Alle" })).clicked() {
+                        if ui.link(muted(if all { tr("Keine") } else { tr("Alle") })).clicked() {
                             pick.files.iter_mut().for_each(|f| f.1 = !all);
                         }
                     });
@@ -988,13 +1015,13 @@ impl App {
                     }
                 });
                 ui.add_space(8.0);
-                ui.label(muted("Abgewählte Dateien werden nicht geladen. Fehlt eine Abhängigkeit, startet das Pack eventuell nicht."));
+                ui.label(muted(tr("Abgewählte Dateien werden nicht geladen. Fehlt eine Abhängigkeit, startet das Pack eventuell nicht.")));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if button(ui, "Instanz anlegen", vec2(150.0, 34.0), true).clicked() {
+                    if button(ui, tr("Instanz anlegen"), vec2(150.0, 34.0), true).clicked() {
                         choice = Some(true);
                     }
-                    if button(ui, "Abbrechen", vec2(100.0, 34.0), false).clicked() {
+                    if button(ui, tr("Abbrechen"), vec2(100.0, 34.0), false).clicked() {
                         choice = Some(false);
                     }
                 });
@@ -1010,10 +1037,10 @@ impl App {
             let modal = egui::Modal::new(egui::Id::unique("editor")).show(ctx, |ui| {
                 ui.set_width(380.0);
                 let new = draft.id.is_empty();
-                ui.label(RichText::new(if new { "Neue Instanz" } else { "Instanz bearbeiten" }).font(theme::bold(18.0)));
+                ui.label(RichText::new(if new { tr("Neue Instanz") } else { tr("Instanz bearbeiten") }).font(theme::bold(18.0)));
                 ui.label(muted("Name"));
-                ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(f32::INFINITY).char_limit(60));
-                ui.label(muted("Minecraft-Version"));
+                theme::field(ui, egui::TextEdit::singleline(&mut draft.name).desired_width(f32::INFINITY).char_limit(60));
+                ui.label(muted(tr("Minecraft-Version")));
                 let before = (draft.version.clone(), draft.loader);
                 if draft.version.is_empty() {
                     draft.version = self.versions.iter().find(|v| v.release).map(|v| v.id.clone()).unwrap_or_default();
@@ -1023,10 +1050,10 @@ impl App {
                         ui.selectable_value(&mut draft.version, v.id.clone(), &v.id);
                     }
                 });
-                if self.versions_error && ui.button("Versionsliste neu laden").clicked() {
+                if self.versions_error && ui.button(tr("Versionsliste neu laden")).clicked() {
                     self.load_versions();
                 }
-                ui.label(muted("Mod-Loader"));
+                ui.label(muted(tr("Mod-Loader")));
                 ui.horizontal(|ui| {
                     for loader in Loader::ALL {
                         ui.selectable_value(&mut draft.loader, loader, loader.name());
@@ -1036,7 +1063,7 @@ impl App {
                     draft.loader_version.clear();
                 }
                 let mut own = draft.ram_mb > 0;
-                if ui.checkbox(&mut own, "Eigener Arbeitsspeicher").changed() {
+                if ui.checkbox(&mut own, tr("Eigener Arbeitsspeicher")).changed() {
                     draft.ram_mb = if own { self.settings.ram_mb } else { 0 };
                 }
                 if own {
@@ -1046,7 +1073,7 @@ impl App {
                 ui.horizontal(|ui| {
                     let valid = !draft.name.trim().is_empty() && !draft.version.is_empty();
                     ui.add_enabled_ui(valid, |ui| {
-                        if button(ui, "Speichern", vec2(120.0, 34.0), true).clicked() {
+                        if button(ui, tr("Speichern"), vec2(120.0, 34.0), true).clicked() {
                             keep = false;
                             let mut saved = draft.clone();
                             if new {
@@ -1060,7 +1087,7 @@ impl App {
                             self.save_instances();
                         }
                     });
-                    if button(ui, "Abbrechen", vec2(100.0, 34.0), false).clicked() {
+                    if button(ui, tr("Abbrechen"), vec2(100.0, 34.0), false).clicked() {
                         keep = false;
                     }
                 });
@@ -1071,20 +1098,20 @@ impl App {
         }
         if let Some(confirm) = self.confirm.take() {
             let what = match &confirm {
-                Confirm::DeleteInstance(id) => self.instances.iter().find(|i| &i.id == id).map(|i| format!("Instanz „{}“ mit Welten und Mods", i.name)).unwrap_or_default(),
+                Confirm::DeleteInstance(id) => self.instances.iter().find(|i| &i.id == id).map(|i| tf!("Instanz „{}“ mit Welten und Mods", i.name)).unwrap_or_default(),
                 Confirm::DeleteFile(path) => format!("„{}“", path.file_name().unwrap_or_default().to_string_lossy()),
             };
             let mut choice = None;
             let modal = egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| {
                 ui.set_width(380.0);
-                ui.label(RichText::new("In den Papierkorb verschieben?").font(theme::bold(18.0)));
+                ui.label(RichText::new(tr("In den Papierkorb verschieben?")).font(theme::bold(18.0)));
                 ui.label(what);
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if button(ui, "Verschieben", vec2(120.0, 34.0), true).clicked() {
+                    if button(ui, tr("Verschieben"), vec2(120.0, 34.0), true).clicked() {
                         choice = Some(true);
                     }
-                    if button(ui, "Abbrechen", vec2(100.0, 34.0), false).clicked() {
+                    if button(ui, tr("Abbrechen"), vec2(100.0, 34.0), false).clicked() {
                         choice = Some(false);
                     }
                 });

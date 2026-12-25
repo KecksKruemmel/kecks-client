@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use crate::net::{Ctx, Result, safe_join};
 use crate::store::{ROOT, recycle};
 use std::fs;
@@ -43,32 +44,32 @@ pub fn toggle(entry: &Entry) -> Result<()> {
         entry.path.with_extension("")
     };
     if target.exists() {
-        return Err("Die Datei gibt es schon".into());
+        return Err(tr("Die Datei gibt es schon").into());
     }
-    fs::rename(&entry.path, target).ctx("Umschalten")
+    fs::rename(&entry.path, target).ctx(tr("Umschalten"))
 }
 
 pub fn add_file(source: &Path, dir: &Path) -> Result<()> {
-    fs::create_dir_all(dir).ctx("Ordner anlegen")?;
-    let target = dir.join(source.file_name().ok_or("Ungültige Datei")?);
+    fs::create_dir_all(dir).ctx(tr("Ordner anlegen"))?;
+    let target = dir.join(source.file_name().ok_or(tr("Ungültige Datei"))?);
     if target.exists() {
-        return Err("Die Datei gibt es schon".into());
+        return Err(tr("Die Datei gibt es schon").into());
     }
-    fs::copy(source, target).ctx("Kopieren")?;
+    fs::copy(source, target).ctx(tr("Kopieren"))?;
     Ok(())
 }
 
 fn zip_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path) -> Result<()> {
-    for entry in fs::read_dir(dir).ctx("Welt lesen")? {
-        let entry = entry.ctx("Welt lesen")?;
+    for entry in fs::read_dir(dir).ctx(tr("Welt lesen"))? {
+        let entry = entry.ctx(tr("Welt lesen"))?;
         let path = entry.path();
-        let kind = entry.file_type().ctx("Welt lesen")?;
+        let kind = entry.file_type().ctx(tr("Welt lesen"))?;
         if kind.is_dir() {
             zip_dir(zip, base, &path)?;
         } else if kind.is_file() && entry.file_name() != "session.lock" {
-            let name = path.strip_prefix(base).ctx("Welt lesen")?.to_string_lossy().replace('\\', "/");
-            zip.start_file(name, zip::write::SimpleFileOptions::default().large_file(true)).ctx("Backup")?;
-            std::io::copy(&mut fs::File::open(&path).ctx("Welt lesen")?, zip).ctx("Backup")?;
+            let name = path.strip_prefix(base).ctx(tr("Welt lesen"))?.to_string_lossy().replace('\\', "/");
+            zip.start_file(name, zip::write::SimpleFileOptions::default().large_file(true)).ctx(tr("Backup"))?;
+            std::io::copy(&mut fs::File::open(&path).ctx(tr("Welt lesen"))?, zip).ctx(tr("Backup"))?;
         }
     }
     Ok(())
@@ -76,22 +77,22 @@ fn zip_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path) -> Resul
 
 pub fn backup_world(instance_id: &str, world: &Entry) -> Result<PathBuf> {
     let dir = ROOT.join("backups").join(instance_id);
-    fs::create_dir_all(&dir).ctx("Backup-Ordner")?;
+    fs::create_dir_all(&dir).ctx(tr("Backup-Ordner"))?;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let target = dir.join(format!("{}__{stamp}.zip", world.name));
     let part = target.with_extension("part");
-    let mut zip = zip::ZipWriter::new(fs::File::create(&part).ctx("Backup")?);
-    let result = zip_dir(&mut zip, &world.path, &world.path).and_then(|()| zip.finish().map(drop).ctx("Backup"));
+    let mut zip = zip::ZipWriter::new(fs::File::create(&part).ctx(tr("Backup"))?);
+    let result = zip_dir(&mut zip, &world.path, &world.path).and_then(|()| zip.finish().map(drop).ctx(tr("Backup")));
     if let Err(e) = result {
         let _ = fs::remove_file(&part);
         return Err(e);
     }
-    fs::rename(&part, &target).ctx("Backup")?;
+    fs::rename(&part, &target).ctx(tr("Backup"))?;
     Ok(target)
 }
 
 pub fn restore_world(backup: &Path, saves: &Path) -> Result<String> {
-    let stem = backup.file_stem().ok_or("Ungültiges Backup")?.to_string_lossy().into_owned();
+    let stem = backup.file_stem().ok_or(tr("Ungültiges Backup"))?.to_string_lossy().into_owned();
     let world = stem.rsplit_once("__").map_or(stem.as_str(), |s| s.0);
     let mut name = world.to_string();
     let mut n = 2;
@@ -100,16 +101,16 @@ pub fn restore_world(backup: &Path, saves: &Path) -> Result<String> {
         n += 1;
     }
     let target = saves.join(&name);
-    let mut zip = zip::ZipArchive::new(fs::File::open(backup).ctx("Backup öffnen")?).ctx("Backup öffnen")?;
+    let mut zip = zip::ZipArchive::new(fs::File::open(backup).ctx(tr("Backup öffnen"))?).ctx(tr("Backup öffnen"))?;
     let result = (|| {
         for i in 0..zip.len() {
-            let mut entry = zip.by_index(i).ctx("Backup lesen")?;
+            let mut entry = zip.by_index(i).ctx(tr("Backup lesen"))?;
             if entry.is_dir() {
                 continue;
             }
-            let file = safe_join(&target, &entry.name().ctx("Backup lesen")?)?;
-            fs::create_dir_all(file.parent().ok_or("Backup")?).ctx("Wiederherstellen")?;
-            std::io::copy(&mut entry, &mut fs::File::create(file).ctx("Wiederherstellen")?).ctx("Wiederherstellen")?;
+            let file = safe_join(&target, &entry.name().ctx(tr("Backup lesen"))?)?;
+            fs::create_dir_all(file.parent().ok_or(tr("Backup"))?).ctx(tr("Wiederherstellen"))?;
+            std::io::copy(&mut entry, &mut fs::File::create(file).ctx(tr("Wiederherstellen"))?).ctx(tr("Wiederherstellen"))?;
         }
         Ok(())
     })();
@@ -141,22 +142,22 @@ fn read_varint(r: &mut impl Read) -> Result<u32> {
     let mut v = 0;
     for shift in (0..35).step_by(7) {
         let mut b = [0];
-        r.read_exact(&mut b).ctx("Server")?;
+        r.read_exact(&mut b).ctx(tr("Server"))?;
         v |= u32::from(b[0] & 0x7f) << shift;
         if b[0] & 0x80 == 0 {
             return Ok(v);
         }
     }
-    Err("Ungültige Antwort".into())
+    Err(tr("Ungültige Antwort").into())
 }
 
 pub fn ping(address: &str) -> Result<ServerStatus> {
     let (host, port) = address.trim().split_once(':').unwrap_or((address.trim(), "25565"));
-    let port: u16 = port.parse().ctx("Port")?;
-    let addr = (host, port).to_socket_addrs().ctx("Server")?.next().ok_or("Server nicht gefunden")?;
+    let port: u16 = port.parse().ctx(tr("Port"))?;
+    let addr = (host, port).to_socket_addrs().ctx(tr("Server"))?.next().ok_or(tr("Server nicht gefunden"))?;
     let started = std::time::Instant::now();
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).ctx("Server")?;
-    stream.set_read_timeout(Some(Duration::from_secs(5))).ctx("Server")?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).ctx(tr("Server"))?;
+    stream.set_read_timeout(Some(Duration::from_secs(5))).ctx(tr("Server"))?;
     let millis = started.elapsed().as_millis();
     let mut hello = vec![0];
     varint(&mut hello, 767);
@@ -168,13 +169,13 @@ pub fn ping(address: &str) -> Result<ServerStatus> {
     varint(&mut packet, hello.len() as u32);
     packet.extend(hello);
     packet.extend([1, 0]);
-    stream.write_all(&packet).ctx("Server")?;
+    stream.write_all(&packet).ctx(tr("Server"))?;
     read_varint(&mut stream)?;
     read_varint(&mut stream)?;
     let len = read_varint(&mut stream)?;
     let mut json = vec![0; len.min(1 << 20) as usize];
-    stream.read_exact(&mut json).ctx("Server")?;
-    let v: serde_json::Value = serde_json::from_slice(&json).ctx("Server")?;
+    stream.read_exact(&mut json).ctx(tr("Server"))?;
+    let v: serde_json::Value = serde_json::from_slice(&json).ctx(tr("Server"))?;
     Ok(ServerStatus { online: v["players"]["online"].as_u64().unwrap_or(0), max: v["players"]["max"].as_u64().unwrap_or(0), millis })
 }
 

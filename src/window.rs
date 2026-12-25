@@ -1,4 +1,5 @@
 use eframe::egui::{self, CursorIcon, ResizeDirection, Sense, Stroke, ViewportCommand, pos2, vec2};
+use crate::lang::tr;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
 
@@ -60,13 +61,24 @@ pub fn controls(ui: &mut egui::Ui, top_right: egui::Pos2) {
     let ctx = ui.ctx().clone();
     let max = maximized(&ctx);
     let commands = [ViewportCommand::Minimized(true), ViewportCommand::Maximized(!max), ViewportCommand::Close];
-    let names = ["Minimieren", "Maximieren", "Schließen"];
+    let names = [tr("Minimieren"), tr("Maximieren"), tr("Schließen")];
     for (n, command) in commands.into_iter().enumerate() {
+        if theme::device() {
+            let c = pos2(top_right.x - 18.0 - 34.0 * (2 - n) as f32, top_right.y + 32.0);
+            let rect = egui::Rect::from_center_size(c, vec2(32.0, 32.0));
+            let resp = ui.interact(rect, ui.scope_id().with(("knopf", n)), Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, names[n]));
+            crate::kit::round_button(ui, ui.painter(), c, ["klein", "gross", "zu"][n], resp.hovered() || resp.has_focus());
+            if resp.clicked() {
+                ctx.send_viewport_cmd(command);
+            }
+            continue;
+        }
         let rect = egui::Rect::from_min_size(pos2(top_right.x - CONTROLS_WIDTH + 46.0 * n as f32, top_right.y), vec2(46.0, 34.0));
         let resp = ui.interact(rect, ui.scope_id().with(("control", n)), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, names[n]));
         if resp.hovered() {
-            ui.painter().rect_filled(rect, 0.0, if n == 2 { theme::DANGER() } else { theme::HOVER() });
+            ui.painter().rect_filled(rect.shrink(3.0), 6.0, if n == 2 { theme::DANGER() } else { theme::HOVER() });
         }
         let c = rect.center();
         let line = Stroke::new(1.0, if resp.hovered() { theme::TEXT() } else { theme::MUTED() });

@@ -41,6 +41,12 @@ public final class Modules {
 	public static final Extras.HitSound HIT_SOUND = new Extras.HitSound();
 	public static final Extras.HitParticles HIT_PARTICLES = new Extras.HitParticles();
 	public static final Extras.LowHealth LOW_HEALTH = new Extras.LowHealth();
+	public static final Visuals.ChunkBorders CHUNK_BORDERS = new Visuals.ChunkBorders();
+	public static final Visuals.NickHider NICK_HIDER = new Visuals.NickHider();
+	public static final Visuals.OutlineColor BLOCK_OUTLINE = new Visuals.OutlineColor();
+	public static final Visuals.ItemPhysics ITEM_PHYSICS = new Visuals.ItemPhysics();
+	public static final Visuals.DamageNumbers DAMAGE_NUMBERS = new Visuals.DamageNumbers();
+	public static final DiscordPresence DISCORD = new DiscordPresence();
 	public static final Extras.MenuFps MENU_FPS = new Extras.MenuFps();
 	public static final Extras.NoClouds NO_CLOUDS = new Extras.NoClouds();
 	public static final Extras.NoShadows NO_SHADOWS = new Extras.NoShadows();
@@ -61,6 +67,7 @@ public final class Modules {
 	public static final Tools.NoWater NO_WATER = new Tools.NoWater();
 	public static final Tools.FixedFov FIXED_FOV = new Tools.FixedFov();
 	public static final Tools.Freelook FREELOOK = new Tools.Freelook();
+	public static final Cosmetics COSMETICS = new Cosmetics();
 	public static final Tools.DurabilityTip DURABILITY_TIP = new Tools.DurabilityTip();
 
 	public static final List<Module> ALL = List.of(
@@ -96,6 +103,7 @@ public final class Modules {
 		new ExtraHud.Health(),
 		new ExtraHud.ItemCount(),
 		new ExtraHud.Light(),
+		new ExtraHud.Inventory(),
 		CROSSHAIR,
 		TARGET_OUTLINE,
 		PING_NUMBERS,
@@ -133,6 +141,13 @@ public final class Modules {
 		CHAT_TIME,
 		FREELOOK,
 		DURABILITY_TIP,
+		COSMETICS,
+		CHUNK_BORDERS,
+		NICK_HIDER,
+		BLOCK_OUTLINE,
+		ITEM_PHYSICS,
+		DAMAGE_NUMBERS,
+		DISCORD,
 		new Features.AutoSprint(),
 		new Features.ToggleSneak(),
 		ZOOM,
@@ -158,23 +173,33 @@ public final class Modules {
 	public static void load() {
 		if (!Files.exists(FILE)) return;
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
-			JsonObject modules = root.getAsJsonObject("modules");
-			if (modules == null) return;
-			for (Module m : ALL) {
-				JsonElement e = modules.get(m.id);
-				if (e == null || !e.isJsonObject()) continue;
-				JsonObject o = e.getAsJsonObject();
-				if (m.toggleable && o.has("enabled")) m.enabled = o.get("enabled").getAsBoolean();
+			apply(JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject(), false);
+		} catch (Exception e) {
+			org.slf4j.LoggerFactory.getLogger("kecksclient").warn("Config unreadable, using defaults", e);
+		}
+	}
+
+	public static void apply(JsonObject root, boolean live) {
+		JsonObject modules = root.getAsJsonObject("modules");
+		if (modules == null) return;
+		for (Module m : ALL) {
+			JsonElement e = modules.get(m.id);
+			if (e == null || !e.isJsonObject()) continue;
+			JsonObject o = e.getAsJsonObject();
+			try {
+				if (m.toggleable && o.has("enabled")) {
+					boolean on = o.get("enabled").getAsBoolean();
+					if (live) m.setEnabled(on);
+					else m.enabled = on;
+				}
 				if (m instanceof HudModule h && o.has("x") && o.has("y")) {
 					h.x = clamp(o.get("x").getAsDouble());
 					h.y = clamp(o.get("y").getAsDouble());
 				}
 				JsonObject settings = o.getAsJsonObject("settings");
 				if (settings != null) for (Setting s : m.settings) if (settings.has(s.id)) s.load(settings.get(s.id));
+			} catch (RuntimeException ignored) {
 			}
-		} catch (Exception e) {
-			org.slf4j.LoggerFactory.getLogger("kecksclient").warn("Config unreadable, using defaults", e);
 		}
 	}
 
@@ -182,7 +207,7 @@ public final class Modules {
 		return Math.max(0, Math.min(1, v));
 	}
 
-	public static void save() {
+	public static JsonObject snapshot() {
 		JsonObject modules = new JsonObject();
 		for (Module m : ALL) {
 			JsonObject o = new JsonObject();
@@ -198,6 +223,11 @@ public final class Modules {
 		}
 		JsonObject root = new JsonObject();
 		root.add("modules", modules);
+		return root;
+	}
+
+	public static void save() {
+		JsonObject root = snapshot();
 		try {
 			Path tmp = FILE.resolveSibling("kecksclient.json.tmp");
 			Files.createDirectories(FILE.getParent());
