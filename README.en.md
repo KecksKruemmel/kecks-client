@@ -67,7 +67,7 @@ Save your settings as a profile and share them as a short code a friend pastes i
 - Your skin in 3D, with animations to choose from
 - World backups, screenshots, one click server join
 - Console with colored errors and a timer that shows how fast the game was ready
-- Six color schemes, custom accent color, UI scale from 90 to 125 %
+- 15 color schemes, custom accent color, UI scale from 90 to 125 %
 
 <p align="center">
   <img src="docs/launcher.png" alt="Start page" width="49%">

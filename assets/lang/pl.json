@@ -30,7 +30,6 @@
   "vor {} Min.": "{} min temu",
   "vor {} Std.": "{} godz. temu",
   "vor {} Tagen": "{} dni temu",
-  "SPIELEN": "GRAJ",
   "{label}  {} %": "{label}  {} %",
   "Noch keine Instanz": "Brak instancji",
   "Leg eine an und du bist in Sekunden im Spiel.": "Utwórz ją i za kilka sekund jesteś w grze.",
@@ -435,7 +434,5 @@
   "CurseForge braucht einen eigenen Schlüssel": "CurseForge wymaga własnego klucza",
   "Auf console.curseforge.com kostenlos anmelden, einen API-Schlüssel erstellen und hier einfügen. Er wird verschlüsselt auf diesem PC gespeichert und nirgends sonst hingeschickt.": "Zarejestruj się za darmo na console.curseforge.com, utwórz klucz API i wklej go tutaj. Jest przechowywany w postaci zaszyfrowanej na tym komputerze i nie jest nigdzie wysyłany.",
   "Seite öffnen": "Otwórz stronę",
-  "Eigener API-Schlüssel, kostenlos bei CurseForge. Er bleibt verschlüsselt auf diesem PC.": "Własny klucz API, darmowy w CurseForge. Pozostaje zaszyfrowany na tym komputerze.",
-  "Stil": "Styl",
-  "Normal ist schlicht und flach. Retro sieht aus wie ein echtes Gerät mit Tasten und Schrauben.": "Normalny jest prosty i płaski. Retro wygląda jak prawdziwe urządzenie z przyciskami i śrubami."
+  "Eigener API-Schlüssel, kostenlos bei CurseForge. Er bleibt verschlüsselt auf diesem PC.": "Własny klucz API, darmowy w CurseForge. Pozostaje zaszyfrowany na tym komputerze."
 }

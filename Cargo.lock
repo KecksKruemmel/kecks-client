@@ -1193,12 +1193,11 @@ dependencies = [
 
 [[package]]
 name = "kecks-client"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "eframe",
  "embed-resource",
  "image",
- "png",
  "raw-window-handle",
  "rfd",
  "serde",
@@ -1211,12 +1210,11 @@ dependencies = [
 
 [[package]]
 name = "kecks-client-setup"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "eframe",
  "embed-resource",
  "image",
- "png",
  "serde_json",
  "windows",
  "windows-sys 0.101.0",

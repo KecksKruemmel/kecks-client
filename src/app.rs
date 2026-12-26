@@ -127,7 +127,8 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<(std::path::PathBuf, String)>) -> Self {
         let (tx, rx) = channel();
-        let settings = store::load::<Settings>("settings.json");
+        let mut settings = store::load::<Settings>("settings.json");
+        settings.keep_look();
         crate::lang::set(&std::env::var("KECKSCLIENT_LANG").ok().filter(|_| shot.is_some()).unwrap_or_else(|| settings.language.clone()));
         theme::apply(&cc.egui_ctx, &settings);
         let instances: Vec<Instance> = store::load("instances.json");
@@ -671,8 +672,6 @@ impl eframe::App for App {
 
         let all = ui.max_rect();
         kit::plate(ui.painter(), all);
-        kit::plate_edge(ui.painter(), all);
-        kit::screws(ui.painter(), all, 13.0);
         kit::groove(ui.painter(), pos2(all.left() + 26.0, 64.0), pos2(all.right() - 26.0, 64.0));
         egui::Panel::top("top")
             .exact_size(64.0)
@@ -714,7 +713,7 @@ impl App {
         let mid = bar.center().y;
         theme::cookie(ui.painter(), pos2(bar.left() + 22.0, mid - 14.0), 1.75);
         let logo = ui.painter().text(pos2(bar.left() + 60.0, mid + 1.0), Align2::LEFT_CENTER, "Kecks", theme::pixel(20.0), theme::TEXT());
-        let logo = ui.painter().text(pos2(logo.right() + 8.0, mid + 1.0), Align2::LEFT_CENTER, "Client", theme::pixel(20.0), theme::ACCENT());
+        let logo = ui.painter().text(pos2(logo.right() + 6.0, mid + 1.0), Align2::LEFT_CENTER, "Client", theme::pixel(20.0), theme::ACCENT());
 
         let right = bar.right() - window::CONTROLS_WIDTH - 10.0;
         let gear = Rect::from_center_size(pos2(right - 20.0, mid), vec2(38.0, 38.0));

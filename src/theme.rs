@@ -46,19 +46,13 @@ const fn palette(bg: u32, rail: u32, card: u32, hover: u32, line: u32, text: u32
     }
 }
 
-const OWN: [(&str, &str, Palette); 12] = [
+const OWN: [(&str, &str, Palette); 6] = [
     ("keks", "Keks", palette(0x17110d, 0x100b08, 0x221913, 0x2e221a, 0x3d2d22, 0xf5eadb, 0xa6907b, 0xe8a95b, 0xf4be78, 0x2b1709, 0x1a130e, true)),
     ("zartbitter", "Zartbitter", palette(0x0d0a09, 0x070505, 0x181210, 0x221a17, 0x30251f, 0xf0e6dc, 0x97857a, 0xd98a4e, 0xe9a06a, 0x1f0f05, 0x120e0c, true)),
     ("milchkeks", "Milchkeks", palette(0xf4ecdf, 0xeadfcd, 0xfffaf2, 0xefe4d3, 0xdccdb6, 0x2a1c12, 0x7c6652, 0xc8742c, 0xb5641f, 0xfffaf2, 0xe9dcc8, false)),
     ("minze", "Minzschoko", palette(0x0f1513, 0x0a0f0d, 0x17201d, 0x1f2b27, 0x2b3a35, 0xe6f2ec, 0x8aa399, 0x7fd1b0, 0x9be0c4, 0x0b2219, 0x121a17, true)),
     ("himbeere", "Himbeere", palette(0x160f11, 0x0f0a0b, 0x21161a, 0x2c1d22, 0x3b2830, 0xf5e6ea, 0xa88c94, 0xee7a98, 0xf596ae, 0x2a0b14, 0x1b1215, true)),
     ("nacht", "Mitternacht", palette(0x111214, 0x0b0c0d, 0x1a1c1f, 0x23262a, 0x2f3338, 0xeceef1, 0x8c929a, 0xe8a95b, 0xf4be78, 0x2b1709, 0x16171a, true)),
-    ("geraet", "Gerät", palette(0x25252a, 0x0f0f12, 0x303137, 0x3b3c43, 0x47484f, 0xece9e4, 0xa09fa6, 0xffb891, 0xffcfb2, 0x3a1c0c, 0x303137, true)),
-    ("silber", "Silber", palette(0xc6c7cb, 0xf1f1ef, 0xe4e4e7, 0xd3d4d8, 0xb4b5bb, 0x1d1d21, 0x5a5b63, 0xc9561b, 0xb04812, 0xffffff, 0xe4e4e7, false)),
-    ("creme", "Creme", palette(0xd9cdb2, 0xf8f2e4, 0xf0e7d2, 0xe2d6bb, 0xc2b494, 0x2c2519, 0x6a604b, 0xc2501f, 0xa84217, 0xfffaf2, 0xf0e7d2, false)),
-    ("nussbaum", "Nussbaum", palette(0x5a3620, 0x150e0a, 0x3a281d, 0x4a3325, 0x5f4230, 0xf5e6d2, 0xc2a081, 0xffb454, 0xffca85, 0x2c1704, 0x3a281d, true)),
-    ("nachtblau", "Nachtblau", palette(0x202b45, 0x0c101b, 0x2b3858, 0x364670, 0x435486, 0xe6ecf8, 0x9aa8c6, 0x7cc7ff, 0xa6d9ff, 0x08223a, 0x2b3858, true)),
-    ("funk", "Funkgrün", palette(0x323d30, 0x0d120c, 0x414e3d, 0x4d5c48, 0x5a6b54, 0xe9efe0, 0xa6b29c, 0xa4f58a, 0xc2fbae, 0x12300a, 0x414e3d, true)),
 ];
 
 pub const ACCENTS: [u32; 8] = [0xe8a95b, 0xd98a4e, 0xe8725e, 0xee7a98, 0xb79cf0, 0x6fa8f5, 0x7fd1b0, 0x9cd07c];
@@ -91,7 +85,7 @@ impl Palette {
     }
 
     pub fn look(&self, id: &'static str, name: &'static str) -> kit::Look {
-        kit::Look { id, name, plate: self.bg, key: self.card, text: self.text, muted: self.muted, accent: self.accent, well: self.rail, dark: self.dark, flat: true }
+        kit::Look { id, name, plate: self.bg, key: self.card, text: self.text, muted: self.muted, accent: self.accent, well: self.rail, dark: self.dark }
     }
 }
 
@@ -101,7 +95,6 @@ fn ink_on(c: Color32) -> Color32 {
 }
 
 static PAL: RwLock<Palette> = RwLock::new(OWN[0].2);
-static DEVICE: AtomicBool = AtomicBool::new(false);
 static ANIMATE: AtomicBool = AtomicBool::new(true);
 static PIXEL: AtomicBool = AtomicBool::new(true);
 const DOUGH: Color32 = hex(0xe8a95b);
@@ -132,21 +125,10 @@ pub fn resolve(theme: &str, accent: Option<u32>) -> Palette {
     p
 }
 
-pub fn look(theme: &str) -> Option<&'static kit::Look> {
-    let id = if theme == "nachtblau" { "nacht" } else if theme == "nacht" { "" } else { theme };
-    kit::LOOKS.iter().find(|l| l.id == id)
-}
-
 pub fn configure(ctx: &egui::Context, s: &crate::store::Settings) {
     let p = resolve(&s.theme, s.accent);
     *PAL.write().unwrap() = p;
-    let look = look(&s.theme);
-    DEVICE.store(look.is_some(), Ordering::Relaxed);
-    if let Some(l) = look {
-        kit::put(kit::Look { accent: p.accent, well: p.rail, key: p.card, ..*l });
-    } else {
-        kit::put(p.look("normal", ""));
-    }
+    kit::put(p.look("normal", ""));
     kit::calm(*REDUCE_MOTION || !s.animations);
     ANIMATE.store(s.animations, Ordering::Relaxed);
     PIXEL.store(s.pixel_titles, Ordering::Relaxed);
@@ -311,7 +293,6 @@ fn load_fonts(ctx: &egui::Context) {
     fonts.families.insert(FontFamily::Name("pixel".into()), pixel);
     kit::fonts(&mut fonts);
     ctx.set_fonts(fonts);
-    kit::load(ctx);
 }
 
 pub fn apply(ctx: &egui::Context, settings: &crate::store::Settings) {
@@ -369,7 +350,7 @@ pub fn button(ui: &mut Ui, label: &str, size: Vec2, primary: bool) -> Response {
         fill = fill.gamma_multiply(0.45);
     }
     let rect = egui::Rect::from_center_size(rect.center(), rect.size() * press_scale(ui, &resp));
-    raised(ui.painter(), rect, enabled && resp.is_pointer_button_down_on(), fill, primary);
+    raised(ui.painter(), rect, enabled && resp.is_pointer_button_down_on(), fill);
     if resp.has_focus() {
         ui.painter().rect_stroke(rect.expand(2.0), R_CONTROL + 2.0, Stroke::new(1.5, ACCENT_HI()), egui::StrokeKind::Outside);
     }
@@ -378,11 +359,8 @@ pub fn button(ui: &mut Ui, label: &str, size: Vec2, primary: bool) -> Response {
     if enabled && resp.hovered() { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp }
 }
 
-pub fn raised(p: &egui::Painter, rect: egui::Rect, down: bool, fill: Color32, primary: bool) {
+pub fn raised(p: &egui::Painter, rect: egui::Rect, down: bool, fill: Color32) {
     p.add(kit::key_tinted(rect, down, Color32::from_rgb(fill.r(), fill.g(), fill.b())));
-    if primary {
-        kit::glow(&p.with_clip_rect(rect.expand(14.0).intersect(p.clip_rect())), rect.center_bottom(), rect.width() * 0.5, ACCENT(), 0.10);
-    }
 }
 
 pub fn slab(p: &egui::Painter, rect: egui::Rect, fill: Color32) {

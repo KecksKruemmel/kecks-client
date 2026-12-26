@@ -1,6 +1,5 @@
 pub mod flach;
 pub mod geraet;
-mod parts;
 pub mod sprache;
 pub mod stoff;
 mod themen;

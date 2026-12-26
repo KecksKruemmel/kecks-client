@@ -59,8 +59,8 @@ fn play_button(ui: &mut Ui, size: egui::Vec2) -> egui::Response {
     let (slot, resp) = ui.allocate_exact_size(size, Sense::click());
     let hot = theme::fade(ui.ctx(), resp.id.with("hot"), resp.hovered() || resp.has_focus(), 0.15);
     let rect = Rect::from_center_size(slot.center(), slot.size() * theme::press_scale(ui, &resp));
-    theme::raised(ui.painter(), rect, resp.is_pointer_button_down_on(), theme::ACCENT().lerp_to_gamma(theme::ACCENT_HI(), hot), true);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("SPIELEN"), theme::pixel(26.0), theme::ON_ACCENT());
+    theme::raised(ui.painter(), rect, resp.is_pointer_button_down_on(), theme::ACCENT().lerp_to_gamma(theme::ACCENT_HI(), hot));
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Spielen"), theme::pixel(26.0), theme::ON_ACCENT());
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

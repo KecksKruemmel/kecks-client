@@ -39,6 +39,7 @@ pub fn set(choice: &str) {
     CURRENT.store(own.unwrap_or_else(system), Relaxed);
 }
 
+#[allow(dead_code)]
 pub fn code() -> &'static str {
     LANGS[CURRENT.load(Relaxed) + 1].0
 }
@@ -48,10 +49,6 @@ pub fn tr(text: &str) -> &str {
         0 => text,
         i => TABLE.get().and_then(|t| t.get(text)).and_then(|row| row.get(i)).copied().unwrap_or(text),
     }
-}
-
-pub fn upper(text: &str) -> String {
-    if code() == "tr" { text.replace('i', "İ").to_uppercase() } else { text.to_uppercase() }
 }
 
 #[allow(dead_code)]

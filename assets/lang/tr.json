@@ -30,7 +30,6 @@
   "vor {} Min.": "{} dk önce",
   "vor {} Std.": "{} sa önce",
   "vor {} Tagen": "{} gün önce",
-  "SPIELEN": "OYNA",
   "{label}  {} %": "{label}  % {}",
   "Noch keine Instanz": "Henüz profil yok",
   "Leg eine an und du bist in Sekunden im Spiel.": "Bir tane oluştur, saniyeler içinde oyundasın.",
@@ -436,7 +435,5 @@
   "CurseForge braucht einen eigenen Schlüssel": "CurseForge kendi anahtarını gerektirir",
   "Auf console.curseforge.com kostenlos anmelden, einen API-Schlüssel erstellen und hier einfügen. Er wird verschlüsselt auf diesem PC gespeichert und nirgends sonst hingeschickt.": "console.curseforge.com adresinde ücretsiz kaydol, bir API anahtarı oluştur ve buraya yapıştır. Anahtar bu bilgisayarda şifreli olarak saklanır ve başka hiçbir yere gönderilmez.",
   "Seite öffnen": "Sayfayı aç",
-  "Eigener API-Schlüssel, kostenlos bei CurseForge. Er bleibt verschlüsselt auf diesem PC.": "Kendi API anahtarın, CurseForge'da ücretsiz. Bu bilgisayarda şifreli olarak kalır.",
-  "Stil": "Stil",
-  "Normal ist schlicht und flach. Retro sieht aus wie ein echtes Gerät mit Tasten und Schrauben.": "Normal sade ve düzdür. Retro, tuşları ve vidaları olan gerçek bir cihaz gibi görünür."
+  "Eigener API-Schlüssel, kostenlos bei CurseForge. Er bleibt verschlüsselt auf diesem PC.": "Kendi API anahtarın, CurseForge'da ücretsiz. Bu bilgisayarda şifreli olarak kalır."
 }

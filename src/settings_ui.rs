@@ -74,30 +74,11 @@ impl App {
 
     fn appearance(&mut self, ui: &mut Ui) {
         let s = &mut self.settings;
-        theme::section(ui, tr("Stil"), tr("Normal ist schlicht und flach. Retro sieht aus wie ein echtes Gerät mit Tasten und Schrauben."), |ui| {
-            let retro = theme::look(&s.theme).is_some();
-            if !retro {
-                let (r, _) = ui.allocate_exact_size(vec2(220.0, 34.0), egui::Sense::hover());
-                if crate::kit::flach::segment(ui, r, "Stil", 0, &["Normal", "Retro"]).is_some() {
-                    s.swap_look();
-                }
-                return;
-            }
-            ui.horizontal(|ui| {
-                for (name, on) in [("Normal", !retro), ("Retro", retro)] {
-                    if theme::chip(ui, name, on).clicked() && !on {
-                        s.swap_look();
-                    }
-                }
-            });
-        });
         theme::section(ui, tr("Farbschema"), tr("Gilt sofort für den ganzen Launcher."), |ui| {
             let gap = 12.0;
             let columns = ((ui.available_width() + gap) / (180.0 + gap)).floor().max(1.0) as usize;
             let width = (ui.available_width() - gap * (columns - 1) as f32) / columns as f32;
-            let retro = theme::look(&s.theme).is_some();
-            let themes: Vec<_> = theme::THEMES.iter().filter(|t| theme::look(t.0).is_some() == retro).collect();
-            for row in themes.chunks(columns) {
+            for row in theme::THEMES.chunks(columns) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     for (id, name, palette) in row {
@@ -375,25 +356,8 @@ fn about(ui: &mut Ui) {
 }
 
 fn theme_card(ui: &mut Ui, width: f32, id: &'static str, name: &'static str, p: &theme::Palette, active: bool) -> egui::Response {
-    let retro = theme::THEMES.iter().find(|t| t.0 == id).and_then(|t| theme::look(t.0));
-    let Some(look) = retro else {
-        let (rect, _) = ui.allocate_exact_size(vec2(width, 124.0), egui::Sense::hover());
-        return crate::kit::flach::tile(ui, rect, &p.look(id, name), active);
-    };
-    let (slot, resp) = ui.allocate_exact_size(vec2(width, 104.0), egui::Sense::click());
-    let hot = theme::fade(ui.ctx(), resp.id.with("hot"), resp.hovered(), 0.12);
-    let rect = egui::Rect::from_center_size(slot.center(), slot.size() * theme::press_scale(ui, &resp));
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, active, name));
-    let painter = ui.painter();
-    crate::kit::card(painter, rect, look.plate);
-    let key = egui::Rect::from_min_size(rect.min + vec2(14.0, 14.0), vec2(rect.width() * 0.5, 30.0));
-    painter.add(crate::kit::key_tinted(key, false, p.accent));
-    crate::kit::lamp(painter, rect.right_top() + vec2(-30.0, 29.0), true, look.accent, if active { 1.0 } else { 0.35 * hot });
-    painter.text(rect.left_bottom() + vec2(14.0, -14.0), egui::Align2::LEFT_BOTTOM, crate::kit::sprache::tr(name), theme::bold(13.5), look.text);
-    if active {
-        painter.rect_stroke(rect, 7.0, egui::Stroke::new(2.0, theme::ACCENT()), egui::StrokeKind::Outside);
-    }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 124.0), egui::Sense::hover());
+    crate::kit::flach::tile(ui, rect, &p.look(id, name), active)
 }
 
 fn swatch(ui: &mut Ui, color: egui::Color32, active: bool, hint: &str) -> egui::Response {

@@ -66,7 +66,7 @@ Deine Einstellungen speicherst du als Profil und teilst sie als kurzen Code, den
 - Dein Skin in 3D, mit Animationen zum Auswählen
 - Welten sichern, Screenshots ansehen, Server mit einem Klick beitreten
 - Konsole mit farbigen Fehlern und Anzeige, wie schnell das Spiel bereit war
-- Sechs Farbschemata, eigene Akzentfarbe, Größe von 90 bis 125 %
+- 15 Farbschemata, eigene Akzentfarbe, Größe von 90 bis 125 %
 
 <p align="center">
   <img src="docs/launcher.png" alt="Startseite" width="49%">
