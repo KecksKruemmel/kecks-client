@@ -1,5 +1,9 @@
 #![windows_subsystem = "windows"]
 
+#[allow(dead_code, unused_imports)]
+#[path = "../../src/kit/mod.rs"]
+mod kit;
+
 #[allow(dead_code)]
 #[macro_use]
 #[path = "../../src/lang.rs"]

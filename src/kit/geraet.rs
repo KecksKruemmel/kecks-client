@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 use super::parts::{ATLAS, PARTS, SIGNS};
+use super::stoff;
 use super::themen::PLAIN;
 use eframe::egui::{self, Align2, Color32, ColorImage, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2};
 use std::sync::{OnceLock, RwLock};
@@ -186,7 +187,7 @@ pub fn screws(p: &Painter, rect: Rect, inset: f32) {
 
 pub fn well_shape(rect: Rect) -> Shape {
     if flat() {
-        return Shape::Rect(egui::epaint::RectShape::new(rect, 8.0, now().well, Stroke::new(1.0, edge()), egui::StrokeKind::Inside));
+        return stoff::deep(rect, 8.0, now().well);
     }
     let inner = rect.shrink(1.0);
     Shape::Vec(vec![nine_shape("mulde", rect.expand(11.0), 24.0, Color32::WHITE, true), Shape::rect_filled(inner, 7.0, now().well), nine_shape("tiefe", inner, 16.0, Color32::from_white_alpha(if now().dark { 170 } else { 70 }), true)])
@@ -198,8 +199,7 @@ pub fn well(p: &Painter, rect: Rect) {
 
 pub fn bezel(p: &Painter, rect: Rect) {
     if flat() {
-        p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge()), egui::StrokeKind::Outside);
-        return;
+        return stoff::frame(p, rect);
     }
     nine(p, "rahmen", rect.expand(19.0), 34.0, Color32::WHITE, true);
 }
@@ -210,18 +210,14 @@ pub fn card(p: &Painter, rect: Rect, tint: Color32) {
 
 pub fn card_shape(rect: Rect, tint: Color32) -> Shape {
     if flat() {
-        return Shape::Rect(egui::epaint::RectShape::new(rect, 8.0, tint, Stroke::new(1.0, edge()), egui::StrokeKind::Inside));
+        return stoff::face(rect, 9.0, tint, false);
     }
     nine_shape("karte", rect.expand(10.0), 24.0, lift(tint, 1.0), false)
 }
 
 pub fn groove(p: &Painter, a: Pos2, b: Pos2) {
-    if flat() {
-        p.line_segment([a, b], Stroke::new(1.0, edge()));
-        return;
-    }
     let down = if (a.x - b.x).abs() < 0.5 { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) };
-    p.line_segment([a, b], Stroke::new(1.0, Color32::from_black_alpha(130)));
+    p.line_segment([a, b], Stroke::new(1.0, Color32::from_black_alpha(if flat() && !now().dark { 36 } else { 130 })));
     p.line_segment([a + down, b + down], Stroke::new(1.0, Color32::from_white_alpha(if now().dark { 26 } else { 120 })));
 }
 
@@ -330,9 +326,6 @@ fn arc(p: &Painter, center: Pos2, radius: f32, from: f32, to: f32, width: f32, c
 }
 
 pub fn dial(ui: &mut Ui, center: Pos2, id: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, step: f32, big: bool) -> Response {
-    if flat() {
-        return slider(ui, center, id, value, range, step);
-    }
     let (name, r, ring) = if big { ("knopf", 46.0, 55.5) } else { ("regler", 27.0, 35.5) };
     let rect = Rect::from_center_size(center, Vec2::splat(ring * 2.0 + 10.0));
     let mut resp = ui.interact(rect, ui.scope_id().with(id), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeVertical);
@@ -366,17 +359,12 @@ pub fn dial(ui: &mut Ui, center: Pos2, id: &str, value: &mut f32, range: std::op
     let shown = ui.ctx().animate_value_with_time(resp.id.with("z"), (*value - lo) / (hi - lo), pace(0.09));
     let l = now();
     let p = ui.painter();
-    stamp(p, name, center, 1.0, Color32::WHITE);
-    let (a0, a1) = (-2.356, 2.356);
-    let at = a0 + (a1 - a0) * shown;
-    arc(p, center, ring, a0, a1, 4.0, Color32::from_gray(46));
-    if shown > 0.005 {
-        let hot = if resp.hovered() || resp.dragged() { 0.30 } else { 0.20 };
-        arc(p, center, ring, a0, at, 9.0, l.accent.gamma_multiply(hot));
-        arc(p, center, ring, a0, at, 3.6, l.accent.lerp_to_gamma(Color32::WHITE, 0.25));
+    if l.flat {
+        let hot = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered() || resp.dragged(), pace(0.12));
+        stoff::turn(p, center, if big { 42.0 } else { 28.0 }, shown, hot);
+    } else {
+        turn(p, center, name, (r, ring), shown, big, resp.hovered() || resp.dragged());
     }
-    let dir = vec2(at.sin(), -at.cos());
-    p.line_segment([center + dir * r * 0.42, center + dir * r * 0.74], Stroke::new(if big { 3.0 } else { 2.2 }, Color32::from_gray(238)));
     if resp.has_focus() {
         p.circle_stroke(center, ring + 9.0, Stroke::new(1.0, l.accent));
     }
@@ -385,36 +373,19 @@ pub fn dial(ui: &mut Ui, center: Pos2, id: &str, value: &mut f32, range: std::op
     resp
 }
 
-fn slider(ui: &mut Ui, center: Pos2, id: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, step: f32) -> Response {
-    let (lo, hi) = (*range.start(), *range.end());
-    let track = Rect::from_center_size(center, vec2(76.0, 5.0));
-    let mut resp = ui.interact(track.expand2(vec2(9.0, 13.0)), ui.scope_id().with(id), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::PointingHand);
-    let before = *value;
-    if let Some(at) = resp.interact_pointer_pos().filter(|_| resp.is_pointer_button_down_on() || resp.clicked()) {
-        let t = ((at.x - track.left()) / track.width()).clamp(0.0, 1.0);
-        *value = ((lo + t * (hi - lo)) / step).round() * step;
-    }
-    if resp.has_focus() {
-        *value += ui.input(|i| i.num_presses(egui::Key::ArrowRight) as f32 - i.num_presses(egui::Key::ArrowLeft) as f32) * step;
-    }
-    *value = value.clamp(lo, hi);
-    if *value != before {
-        resp.mark_changed();
-    }
-    let shown = ui.ctx().animate_value_with_time(resp.id.with("z"), (*value - lo) / (hi - lo), pace(0.09));
-    let hot = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered() || resp.dragged() || resp.has_focus(), pace(0.12));
+fn turn(p: &Painter, center: Pos2, name: &str, (r, ring): (f32, f32), shown: f32, big: bool, hot: bool) {
     let l = now();
-    let p = ui.painter();
-    let x = track.left() + track.width() * shown;
-    p.rect_filled(track, 2.5, l.muted.gamma_multiply(0.35));
-    p.rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), 2.5, l.accent);
-    p.circle_filled(pos2(x, center.y), 7.5 + hot, l.accent);
-    if resp.has_focus() {
-        p.circle_stroke(pos2(x, center.y), 11.0, Stroke::new(1.0, l.accent));
+    stamp(p, name, center, 1.0, Color32::WHITE);
+    let (a0, a1) = (-2.356, 2.356);
+    let at = a0 + (a1 - a0) * shown;
+    arc(p, center, ring, a0, a1, 4.0, Color32::from_gray(46));
+    if shown > 0.005 {
+        let hot = if hot { 0.30 } else { 0.20 };
+        arc(p, center, ring, a0, at, 9.0, l.accent.gamma_multiply(hot));
+        arc(p, center, ring, a0, at, 3.6, l.accent.lerp_to_gamma(Color32::WHITE, 0.25));
     }
-    let v = *value as f64;
-    resp.widget_info(|| egui::WidgetInfo::slider(true, v, id));
-    resp
+    let dir = vec2(at.sin(), -at.cos());
+    p.line_segment([center + dir * r * 0.42, center + dir * r * 0.74], Stroke::new(if big { 3.0 } else { 2.2 }, Color32::from_gray(238)));
 }
 
 pub fn lever(ui: &mut Ui, center: Pos2, on: &mut bool, name: &str) -> Response {
@@ -426,10 +397,7 @@ pub fn lever(ui: &mut Ui, center: Pos2, on: &mut bool, name: &str) -> Response {
     }
     let t = ui.ctx().animate_bool_with_time(resp.id, *on, pace(0.11));
     if flat() {
-        let l = now();
-        let body = Rect::from_center_size(center - vec2(0.0, 16.0), vec2(38.0, 21.0));
-        ui.painter().rect_filled(body, 10.5, l.muted.gamma_multiply(0.4).lerp_to_gamma(l.accent, t));
-        ui.painter().circle_filled(pos2(body.left() + 10.5 + 17.0 * t, body.center().y), 7.5, Color32::WHITE);
+        stoff::toggle(ui.painter(), Rect::from_center_size(center - vec2(0.0, 8.0), vec2(44.0, 24.0)), t, f32::from(resp.hovered()));
     } else {
         let step = ((1.0 - t) * 4.0).round() as usize;
         lamp(ui.painter(), center - vec2(0.0, 50.0), false, now().accent, t);
@@ -446,10 +414,8 @@ pub fn lever(ui: &mut Ui, center: Pos2, on: &mut bool, name: &str) -> Response {
 pub fn key_shape(rect: Rect, down: bool, hover: f32, on: f32) -> Shape {
     let l = now();
     if l.flat {
-        let toward = if l.dark { Color32::WHITE } else { Color32::BLACK };
-        let base = l.key.lerp_to_gamma(toward, 0.07 * hover).lerp_to_gamma(l.accent, on);
-        let color = if down { base.lerp_to_gamma(Color32::BLACK, 0.12) } else { base };
-        return Shape::Rect(egui::epaint::RectShape::new(rect, 7.0, color, Stroke::new(1.0, edge()), egui::StrokeKind::Inside));
+        let toward = if l.dark { Color32::WHITE } else { l.muted };
+        return stoff::lit(rect, 7.0, l.key.lerp_to_gamma(toward, 0.07 * hover).lerp_to_gamma(l.accent, 0.10 * on), down, on);
     }
     let tint = lift(l.key, if down { 0.88 } else { 1.0 + hover * 0.14 });
     let mut all = vec![nine_shape(if down { "taste_an" } else { "taste" }, rect.expand(12.0), 26.0, tint, false)];
@@ -468,11 +434,17 @@ pub fn key_shape(rect: Rect, down: bool, hover: f32, on: f32) -> Shape {
 }
 
 pub fn key_tinted(rect: Rect, down: bool, tint: Color32) -> Shape {
+    if flat() {
+        return stoff::face(rect, 7.0, tint, down);
+    }
     nine_shape(if down { "taste_an" } else { "taste" }, rect.expand(12.0), 26.0, lift(tint, if down { 0.88 } else { 1.0 }), false)
 }
 
 pub fn slide(p: &Painter, rect: Rect, on: f32, hover: f32) {
     let l = now();
+    if l.flat {
+        return stoff::toggle(p, Rect::from_center_size(rect.center(), vec2(rect.width().min(44.0), rect.height().min(24.0))), on, hover);
+    }
     well(p, rect);
     let inner = rect.shrink(4.0);
     p.rect_filled(inner, 5.0, l.accent.gamma_multiply(0.55 * on));
@@ -487,6 +459,9 @@ pub fn slide(p: &Painter, rect: Rect, on: f32, hover: f32) {
 }
 
 pub fn meter(p: &Painter, rect: Rect, value: f32, color: Color32) {
+    if flat() {
+        return stoff::track(p, rect, value, color);
+    }
     let n = (rect.width() / 7.0).floor().max(4.0) as usize;
     let step = rect.width() / n as f32;
     let lit = (value.clamp(0.0, 1.0) * n as f32).round().max(if value > 0.0 { 1.0 } else { 0.0 }) as usize;
@@ -507,7 +482,7 @@ pub fn key(ui: &mut Ui, rect: Rect, id: impl egui::AsIdSalt, lit: bool, paint: i
     if resp.has_focus() {
         ui.painter().rect_stroke(rect, 7.0, Stroke::new(1.0, l.accent), egui::StrokeKind::Inside);
     }
-    let lamp = if l.flat { on_accent() } else if l.dark { l.accent.lerp_to_gamma(Color32::WHITE, 0.2) } else { l.text };
+    let lamp = if l.flat { l.text } else if l.dark { l.accent.lerp_to_gamma(Color32::WHITE, 0.2) } else { l.text };
     let color = l.text.gamma_multiply(0.72).lerp_to_gamma(l.text, hover).lerp_to_gamma(lamp, on);
     paint(ui.painter(), rect.translate(vec2(0.0, if down && !l.flat { 1.0 } else { 0.0 })), color);
     resp
@@ -528,14 +503,22 @@ pub fn round_button(ui: &Ui, p: &Painter, center: Pos2, name: &str, hover: bool)
     if flat() {
         let l = now();
         let close = name == "zu";
-        let back = if close { hex(0xd8432f) } else { l.muted.gamma_multiply(0.3) };
-        p.rect_filled(Rect::from_center_size(center, Vec2::splat(28.0)), 6.0, back.gamma_multiply(t));
-        let ink = Stroke::new(1.4, if close { l.text.lerp_to_gamma(Color32::WHITE, t) } else { l.text });
+        p.add(stoff::knob(center, 12.5, t));
         if close {
-            p.line_segment([center + vec2(-4.5, -4.5), center + vec2(4.5, 4.5)], ink);
-            p.line_segment([center + vec2(-4.5, 4.5), center + vec2(4.5, -4.5)], ink);
-        } else {
-            p.line_segment([center + vec2(-5.0, 0.0), center + vec2(5.0, 0.0)], ink);
+            p.circle_filled(center, 11.5, hex(0xd8432f).gamma_multiply(t));
+        }
+        let ink = Stroke::new(1.3, l.muted.lerp_to_gamma(if close { Color32::WHITE } else { l.text }, t));
+        match name {
+            "zu" => {
+                p.line_segment([center + vec2(-3.6, -3.6), center + vec2(3.6, 3.6)], ink);
+                p.line_segment([center + vec2(-3.6, 3.6), center + vec2(3.6, -3.6)], ink);
+            }
+            "gross" => {
+                p.rect_stroke(Rect::from_center_size(center, Vec2::splat(7.5)), 1.5, ink, egui::StrokeKind::Middle);
+            }
+            _ => {
+                p.line_segment([center - vec2(4.0, 0.0), center + vec2(4.0, 0.0)], ink);
+            }
         }
         return;
     }
@@ -546,11 +529,9 @@ pub fn round_button(ui: &Ui, p: &Painter, center: Pos2, name: &str, hover: bool)
 pub fn needle(p: &Painter, rect: Rect, value: f32, name: &str) {
     let l = now();
     if l.flat {
-        spaced(p, rect.left_center() - vec2(0.0, 4.0), Align2::LEFT_CENTER, name, 10.5, 0.0, l.text);
-        let bar = Rect::from_min_size(rect.left_center() + vec2(0.0, 11.0), vec2(rect.width(), 6.0));
-        p.rect_filled(bar, 3.0, l.muted.gamma_multiply(0.3));
-        let full = Rect::from_min_size(bar.min, vec2(bar.width() * value.clamp(0.0, 1.0), bar.height()));
-        p.rect_filled(full, 3.0, if value > 0.9 { hex(0xe5533d) } else { l.accent });
+        let c = rect.center_bottom() - vec2(0.0, 12.0);
+        stoff::ticks(p, c, -1.5, 1.5, 21, (32.0, 40.0), value.clamp(0.0, 1.0));
+        spaced(p, c - vec2(0.0, 5.0), Align2::CENTER_CENTER, name, 10.0, 0.0, l.text);
         return;
     }
     bezel(p, rect);
@@ -582,12 +563,9 @@ pub fn needle(p: &Painter, rect: Rect, value: f32, name: &str) {
 pub fn cassette(p: &Painter, rect: Rect, lit: f32, hover: f32) -> (Rect, Rect) {
     if flat() {
         let l = now();
-        p.add(card_shape(rect, l.key.lerp_to_gamma(l.accent, 0.10 * hover)));
-        if lit > 0.0 {
-            p.rect_stroke(rect, 8.0, Stroke::new(2.0, l.accent.gamma_multiply(lit)), egui::StrokeKind::Outside);
-        }
-        let split = rect.bottom() - 36.0;
-        return (Rect::from_min_max(rect.min, pos2(rect.right(), split)), Rect::from_min_max(pos2(rect.left() + 3.0, split + 4.0), rect.max));
+        p.add(stoff::lit(rect, 9.0, l.key.lerp_to_gamma(if l.dark { Color32::WHITE } else { l.muted }, 0.08 * hover), false, lit));
+        let split = rect.bottom() - 34.0;
+        return (Rect::from_min_max(rect.min + vec2(6.0, 6.0), pos2(rect.right() - 6.0, split)), Rect::from_min_max(pos2(rect.left() + 1.0, split + 4.0), rect.max));
     }
     let k = rect.width() / 232.0;
     let (uv, size) = part("kassette");

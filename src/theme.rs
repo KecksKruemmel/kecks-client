@@ -137,10 +137,6 @@ pub fn look(theme: &str) -> Option<&'static kit::Look> {
     kit::LOOKS.iter().find(|l| l.id == id)
 }
 
-pub fn device() -> bool {
-    DEVICE.load(Ordering::Relaxed)
-}
-
 pub fn configure(ctx: &egui::Context, s: &crate::store::Settings) {
     let p = resolve(&s.theme, s.accent);
     *PAL.write().unwrap() = p;
@@ -343,7 +339,7 @@ fn style(ctx: &egui::Context) {
         for (w, fill) in [(&mut v.widgets.inactive, HOVER()), (&mut v.widgets.hovered, LINE()), (&mut v.widgets.active, LINE()), (&mut v.widgets.open, LINE())] {
             w.bg_fill = fill;
             w.weak_bg_fill = fill;
-            w.bg_stroke = Stroke::NONE;
+            w.bg_stroke = Stroke::new(1.0, kit::edge());
             w.fg_stroke = Stroke::new(1.0, TEXT());
             w.corner_radius = CornerRadius::same(8);
             w.expansion = 0.0;
@@ -383,11 +379,6 @@ pub fn button(ui: &mut Ui, label: &str, size: Vec2, primary: bool) -> Response {
 }
 
 pub fn raised(p: &egui::Painter, rect: egui::Rect, down: bool, fill: Color32, primary: bool) {
-    if !device() {
-        let edge = if primary { Stroke::NONE } else { Stroke::new(1.0, kit::edge()) };
-        p.rect(rect, R_CONTROL, fill, edge, egui::StrokeKind::Inside);
-        return;
-    }
     p.add(kit::key_tinted(rect, down, Color32::from_rgb(fill.r(), fill.g(), fill.b())));
     if primary {
         kit::glow(&p.with_clip_rect(rect.expand(14.0).intersect(p.clip_rect())), rect.center_bottom(), rect.width() * 0.5, ACCENT(), 0.10);
@@ -395,17 +386,10 @@ pub fn raised(p: &egui::Painter, rect: egui::Rect, down: bool, fill: Color32, pr
 }
 
 pub fn slab(p: &egui::Painter, rect: egui::Rect, fill: Color32) {
-    if device() {
-        kit::card(p, rect, fill);
-    } else {
-        p.rect(rect, R_CARD, fill, Stroke::new(1.0, kit::edge()), egui::StrokeKind::Inside);
-    }
+    kit::card(p, rect, fill);
 }
 
 pub fn field(ui: &mut Ui, edit: egui::TextEdit) -> Response {
-    if !device() {
-        return ui.add(edit);
-    }
     let under = ui.painter().add(egui::Shape::Noop);
     let resp = ui
         .scope(|ui| {
@@ -421,12 +405,8 @@ pub fn nav(ui: &mut Ui, label: &str, active: bool) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
     let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus(), 0.12);
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.18);
-    if device() {
-        if on > 0.0 || hot > 0.0 {
-            ui.painter().add(kit::key_shape(rect.shrink2(vec2(2.0, 1.0)), resp.is_pointer_button_down_on(), 0.0, on));
-        }
-    } else {
-        ui.painter().rect_filled(rect, R_CONTROL, kit::flach::soft(0.05 * hot + 0.09 * on));
+    if on > 0.0 || hot > 0.0 {
+        ui.painter().add(kit::key_shape(rect.shrink2(vec2(2.0, 1.0)), resp.is_pointer_button_down_on(), 0.0, on));
     }
     let color = MUTED().lerp_to_gamma(TEXT(), on.max(hot * 0.6));
     ui.painter().text(pos2(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, label, bold(13.5), color);
@@ -450,10 +430,6 @@ impl Card {
     }
 
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
-        if !device() {
-            let edge = if self.0.stroke.width > 0.0 { self.0.stroke } else { Stroke::new(1.0, kit::edge()) };
-            return self.0.stroke(edge).show(ui, body);
-        }
         let ring = self.0.stroke;
         let under = ui.painter().add(egui::Shape::Noop);
         let shown = self.0.fill(Color32::TRANSPARENT).stroke(Stroke::new(ring.width, Color32::TRANSPARENT)).show(ui, body);
@@ -474,15 +450,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         resp.mark_changed();
     }
     let t = fade(ui.ctx(), resp.id, *on, 0.16);
-    let fill = LINE().lerp_to_gamma(ACCENT(), t);
-    let fill = if resp.hovered() { fill.gamma_multiply(1.12) } else { fill };
-    if device() {
-        kit::slide(ui.painter(), rect.shrink2(vec2(0.0, 1.0)), t, f32::from(resp.hovered()));
-    } else {
-        ui.painter().rect_filled(rect, 12.0, fill);
-        let knob = pos2(rect.left() + 12.0 + t * 18.0, rect.center().y);
-        ui.painter().circle_filled(knob, 8.0, if PAL.read().unwrap().dark { Color32::WHITE.lerp_to_gamma(ON_ACCENT(), t) } else { Color32::WHITE });
-    }
+    kit::slide(ui.painter(), rect.shrink2(vec2(0.0, 1.0)), t, f32::from(resp.hovered()));
     if resp.has_focus() {
         ui.painter().rect_stroke(rect.expand(2.0), 14.0, Stroke::new(1.5, ACCENT_HI()), egui::StrokeKind::Outside);
     }
@@ -526,11 +494,7 @@ pub fn chip(ui: &mut Ui, label: &str, active: bool) -> Response {
     let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(28.0, 16.0), Sense::click());
     let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() && !active, 0.12);
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.18);
-    if device() {
-        ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
-    } else {
-        ui.painter().rect_filled(rect, R_CONTROL, kit::flach::soft(0.05 * hot + 0.12 * on));
-    }
+    ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
     let color = MUTED().lerp_to_gamma(TEXT(), hot).lerp_to_gamma(TEXT(), on);
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, active, label));
@@ -557,9 +521,6 @@ pub fn section(ui: &mut Ui, title: &str, desc: &str, body: impl FnOnce(&mut Ui))
 pub fn tab(ui: &mut Ui, rect: egui::Rect, label: &str, active: bool) -> bool {
     let resp = ui.interact(rect, ui.scope_id().with(("tab", label)), Sense::click());
     let hot = fade(ui.ctx(), resp.id.with("hover"), (resp.hovered() || resp.has_focus()) && !active, 0.12);
-    if !device() {
-        ui.painter().rect_filled(rect, R_CONTROL, Color32::TRANSPARENT.lerp_to_gamma(TOP_HOVER(), hot));
-    }
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.2);
     let color = MUTED().lerp_to_gamma(TEXT(), on.max(hot * 0.6));
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, bold(14.0), color);
@@ -573,12 +534,7 @@ pub fn tab_marker(ui: &Ui, rect: egui::Rect) {
     let x = glide(ctx, id.with("x"), rect.center().x, 0.28);
     let w = glide(ctx, id.with("w"), rect.width(), 0.28);
     let pill = egui::Rect::from_center_size(pos2(x, rect.center().y), vec2(w, rect.height()));
-    if device() {
-        ui.painter().add(kit::key_shape(pill, false, 0.0, 1.0));
-        return;
-    }
-    ui.painter().rect_filled(pill, R_CONTROL, CARD());
-    ui.painter().rect_filled(egui::Rect::from_center_size(pos2(x, rect.bottom() + 6.0), vec2(18.0, 3.0)), 2.0, ACCENT());
+    ui.painter().add(kit::key_shape(pill, false, 0.0, 1.0));
 }
 
 pub fn gear(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
@@ -601,11 +557,7 @@ pub fn icon_button(ui: &mut Ui, rect: egui::Rect, label: &str, active: bool, ico
     let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus(), 0.12);
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.2);
     let rect = egui::Rect::from_center_size(rect.center(), rect.size() * press_scale(ui, &resp));
-    if device() {
-        ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
-    } else {
-        ui.painter().rect_filled(rect, R_CONTROL, Color32::TRANSPARENT.lerp_to_gamma(TOP_HOVER(), hot).lerp_to_gamma(CARD(), on));
-    }
+    ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
     icon(ui.painter(), rect.center(), MUTED().lerp_to_gamma(TEXT(), hot).lerp_to_gamma(ACCENT(), on));
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
     resp.on_hover_text(label).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
@@ -620,11 +572,7 @@ pub fn account_chip(ui: &mut Ui, right_center: egui::Pos2, name: Option<&str>, a
     let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus() || active, 0.12);
     let fill = if name.is_some() { TOP_HOVER().lerp_to_gamma(CARD(), hot) } else { ACCENT().lerp_to_gamma(ACCENT_HI(), hot) };
     let rect = egui::Rect::from_center_size(rect.center(), rect.size() * press_scale(ui, &resp));
-    if device() {
-        ui.painter().add(kit::key_tinted(rect, resp.is_pointer_button_down_on(), fill));
-    } else {
-        ui.painter().rect_filled(rect, rect.height() / 2.0, fill);
-    }
+    ui.painter().add(kit::key_tinted(rect, resp.is_pointer_button_down_on(), fill));
     if let Some(name) = name {
         let avatar = pos2(rect.left() + 19.0, rect.center().y);
         ui.painter().circle_filled(avatar, 12.0, ACCENT());

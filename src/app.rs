@@ -669,37 +669,20 @@ impl eframe::App for App {
             self.play(false);
         }
 
-        let device = theme::device();
-        if device {
-            let all = ui.max_rect();
-            kit::plate(ui.painter(), all);
-            kit::plate_edge(ui.painter(), all);
-            kit::screws(ui.painter(), all, 13.0);
-            kit::groove(ui.painter(), pos2(all.left() + 26.0, 64.0), pos2(all.right() - 26.0, 64.0));
-        }
-        if !device {
-            ui.painter().rect_filled(ui.max_rect(), 0.0, theme::RAIL());
-            egui::Panel::left("side").exact_size(212.0).resizable(false).show_separator_line(false).frame(egui::Frame::new()).show(ui, |ui| self.side_bar(ui));
-        }
+        let all = ui.max_rect();
+        kit::plate(ui.painter(), all);
+        kit::plate_edge(ui.painter(), all);
+        kit::screws(ui.painter(), all, 13.0);
+        kit::groove(ui.painter(), pos2(all.left() + 26.0, 64.0), pos2(all.right() - 26.0, 64.0));
         egui::Panel::top("top")
-            .exact_size(if device { 64.0 } else { 40.0 })
+            .exact_size(64.0)
             .resizable(false)
             .show_separator_line(false)
             .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT))
             .show(ui, |ui| {
-                if device {
-                    self.top_bar(ui);
-                } else {
-                    let bar = ui.max_rect();
-                    window::drag_area(ui, bar);
-                    window::controls(ui, bar.right_top());
-                }
+                self.top_bar(ui);
             });
-        let sheet = if device {
-            egui::Frame::new()
-        } else {
-            egui::Frame::new().fill(theme::BG()).stroke(egui::Stroke::new(1.0, kit::edge())).corner_radius(12).outer_margin(egui::Margin { left: 0, right: 10, top: 0, bottom: 10 })
-        };
+        let sheet = egui::Frame::new();
         egui::CentralPanel::default().frame(sheet).show(ui, |ui| {
             let side = ((ui.available_width() - 1280.0) / 2.0).max(28.0) as i8;
             let now = ui.input(|i| i.time);
@@ -725,59 +708,8 @@ impl eframe::App for App {
 }
 
 impl App {
-    fn side_bar(&mut self, ui: &mut egui::Ui) {
-        let all = ui.max_rect();
-        window::drag_area(ui, Rect::from_min_size(all.min, vec2(all.width(), 58.0)));
-        theme::cookie(ui.painter(), pos2(all.left() + 20.0, all.top() + 18.0), 1.5);
-        ui.painter().text(pos2(all.left() + 53.0, all.top() + 30.0), Align2::LEFT_CENTER, "Kecks Client", theme::bold(15.0), theme::TEXT());
-        let row = |y: f32| Rect::from_min_size(pos2(all.left() + 10.0, y), vec2(all.width() - 20.0, 34.0));
-        let pending = self.selected().filter(|i| i.id == self.updates.0).map_or(0, |_| self.updates.1);
-        let signs = [(Page::Home, "start"), (Page::Instances, "stapel"), (Page::Mods, "puzzle"), (Page::Discover, "kompass"), (Page::Worlds, "welt"), (Page::Screenshots, "bild"), (Page::Console, "konsole")];
-        let mut y = all.top() + 66.0;
-        for (page, sign) in signs {
-            let name = Page::ALL.iter().find(|p| p.0 == page).map_or("", |p| tr(p.1));
-            let r = row(y);
-            if kit::flach::nav(ui, r, sign, name, self.page == page).clicked() {
-                self.page = page;
-            }
-            if page == Page::Mods && pending > 0 {
-                let text = ui.painter().layout_no_wrap(pending.to_string(), theme::bold(10.5), theme::ON_ACCENT());
-                let pill = Rect::from_center_size(r.right_center() - vec2(18.0, 0.0), vec2((text.size().x + 9.0).max(18.0), 17.0));
-                ui.painter().rect_filled(pill, 8.5, theme::ACCENT());
-                ui.painter().galley(pill.center() - text.size() / 2.0, text, theme::ON_ACCENT());
-            }
-            y += 37.0;
-        }
-        if kit::flach::nav(ui, row(all.bottom() - 98.0), "zahnrad", tr("Einstellungen"), self.page == Page::Settings).clicked() {
-            self.page = Page::Settings;
-        }
-        let r = Rect::from_min_size(pos2(all.left() + 10.0, all.bottom() - 58.0), vec2(all.width() - 20.0, 48.0));
-        let name = self.account.as_ref().map(|a| a.name.clone());
-        if name.is_none() {
-            if kit::flach::button(ui, r.shrink2(vec2(0.0, 5.0)), "", tr("Anmelden"), kit::flach::Kind::Main).clicked() {
-                self.page = Page::Skin;
-            }
-            return;
-        }
-        let name = name.unwrap_or_default();
-        let resp = ui.interact(r, ui.scope_id().with("account"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        let hot = theme::fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus(), 0.12);
-        let on = theme::fade(ui.ctx(), resp.id.with("active"), self.page == Page::Skin, 0.18);
-        let p = ui.painter();
-        p.rect_filled(r, 8.0, kit::flach::soft(0.05 * hot + 0.09 * on));
-        let c = r.left_center() + vec2(24.0, 0.0);
-        p.circle_filled(c, 14.0, theme::ACCENT());
-        p.text(c, Align2::CENTER_CENTER, name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), theme::bold(14.0), theme::ON_ACCENT());
-        kit::flach::clipped(p, r.left_center() + vec2(48.0, -8.0), &name, theme::bold(13.5), r.width() - 58.0, theme::TEXT());
-        p.text(r.left_center() + vec2(48.0, 10.0), Align2::LEFT_CENTER, tr("Konto & Skin"), theme::font(11.5), theme::MUTED());
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, self.page == Page::Skin, &name));
-        if resp.clicked() {
-            self.page = Page::Skin;
-        }
-    }
-
     fn top_bar(&mut self, ui: &mut egui::Ui) {
-        let bar = if theme::device() { ui.max_rect().shrink2(vec2(12.0, 0.0)) } else { ui.max_rect() };
+        let bar = ui.max_rect().shrink2(vec2(12.0, 0.0));
         window::drag_area(ui, bar);
         let mid = bar.center().y;
         theme::cookie(ui.painter(), pos2(bar.left() + 22.0, mid - 14.0), 1.75);

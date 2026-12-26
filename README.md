@@ -9,7 +9,7 @@
   <a href="https://github.com/KecksKruemmel/kecks-client/releases/latest"><img src="https://img.shields.io/github/v/release/KecksKruemmel/kecks-client?label=Version&style=flat-square&labelColor=0c0b10&logoColor=white&color=f59a10" alt="Version"></a>
   <a href="https://github.com/KecksKruemmel/kecks-client/releases"><img src="https://img.shields.io/github/downloads/KecksKruemmel/kecks-client/total?label=Downloads&style=flat-square&labelColor=0c0b10&logoColor=white&color=f59a10" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="Windows 10 und 11">
-  <img src="https://img.shields.io/badge/Minecraft-1.21.11-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="Minecraft 1.21.11">
+  <img src="https://img.shields.io/badge/Minecraft-1.21.11%20%7C%2026.1-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="Minecraft 1.21.11 und 26.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-f59a10?style=flat-square&labelColor=0c0b10&logoColor=white" alt="MIT"></a>
 </p>
 
@@ -20,7 +20,7 @@
 
 <p align="center">
   Minecraft-Launcher für Windows, geschrieben in Rust.<br>
-  Startet sofort und bringt einen eigenen Mod mit 76 Modulen für PvP, HUD und Leistung mit.<br>
+  Startet sofort und bringt einen eigenen Mod mit 84 Modulen für PvP, HUD und Leistung mit.<br>
   <sub><b>Deutsch</b> | <a href="README.en.md">English</a></sub>
 </p>
 
@@ -41,13 +41,15 @@ Im Spiel öffnet **Rechts-Shift** das Menü. Jedes Modul lässt sich einzeln an-
 
 | Bereich | Module |
 | --- | --- |
-| **PvP** | Fadenkreuz, Ziel-Umriss, Ziel-HUD, Kills und Serie, Kill-Effekte, Krit-Anzeige, Treffer-Sound, Treffer-Partikel, Combo, Reichweite, Totem-Zähler, Ping als Zahl, Item-Ansicht, Schlag-Animation, Leben-Warnung, Rüstungs-Warnung, Auto-GG, Klare Sicht, Scoreboard, Hitboxen |
-| **HUD** | FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Server, Spieltag, Biom, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, Nächster Gegner, Sättigung, Haltbarkeit, Reittier, Sprint-Status, Arbeitsspeicher, Sitzungszeit, Lebenspunkte, Item-Zähler, Lichtlevel |
-| **Optik** | Time Changer, Wetter-Changer, Fullbright, Zoom, Kein Schadenswackeln, Kleines Feuer, Keine Vignette, Kein Kürbisblick, Klares Unterwasser, Fester Blickwinkel, Eigener Nametag |
+| **PvP** | Fadenkreuz, Ziel-Umriss, Ziel-HUD, Kills und Serie, Schadenszahlen, Kill-Effekte, Krit-Anzeige, Treffer-Sound, Treffer-Partikel, Combo, Reichweite, Totem-Zähler, Ping als Zahl, Item-Ansicht, Schlag-Animation, Leben-Warnung, Rüstungs-Warnung, Auto-GG, Klare Sicht, Scoreboard, Hitboxen |
+| **HUD** | FPS, CPS, Koordinaten, Richtung, Tasten, Rüstung, Ping, Uhrzeit, Tempo, Server, Spieltag, Biom, Effekte, Abklingzeiten, Vorräte, Bogen-Spannung, Nächster Gegner, Sättigung, Haltbarkeit, Reittier, Sprint-Status, Arbeitsspeicher, Sitzungszeit, Lebenspunkte, Item-Zähler, Lichtlevel, Inventar |
+| **Optik** | Time Changer, Wetter-Changer, Fullbright, Zoom, Kein Schadenswackeln, Kleines Feuer, Keine Vignette, Kein Kürbisblick, Klares Unterwasser, Fester Blickwinkel, Eigener Nametag, Block-Umriss, Item-Physik, Kosmetik |
 | **Leistung** | Weniger Partikel, Entity-Sichtweite, Kisten-Sichtweite, Keine Wolken, Keine Schatten, Keine Abbau-Partikel, Hintergrund-FPS, Menü-FPS |
-| **Spiel** | Auto-Sprint, Schleichen umschalten, Essens-Info, Todespunkt, Freelook, Chat-Uhrzeit, Keine Hinweisfenster, Haltbarkeit im Tooltip |
+| **Spiel** | Auto-Sprint, Schleichen umschalten, Essens-Info, Todespunkt, Freelook, Chat-Uhrzeit, Keine Hinweisfenster, Haltbarkeit im Tooltip, Chunk-Grenzen, Nick-Versteck, Discord-Status |
 
 Die HUD-Anzeigen schiebst du im HUD-Editor frei herum. Form, Farbe, Rand und Abstand der Boxen sind einstellbar. Texturen suchst und installierst du direkt im Spiel.
+
+Deine Einstellungen speicherst du als Profil und teilst sie als kurzen Code, den ein Freund im Menü einfügt. Dazu gibt es Capes, Flügel und Emotes (Winken, Tanzen, Jubeln), nur lokal bei dir. Der Mod läuft auf Minecraft 1.21.11 und 26.1.
 
 <p align="center">
   <img src="docs/ingame-pvp-menue.jpg" alt="PvP-Menü" width="49%">
@@ -56,8 +58,9 @@ Die HUD-Anzeigen schiebst du im HUD-Editor frei herum. Form, Farbe, Rand und Abs
 
 ## Der Launcher
 
+- Sechs Sprachen: Deutsch, Englisch, Französisch, Spanisch, Polnisch und Türkisch, auch im Installer
 - Instanzen mit Vanilla, Fabric oder Quilt ab Minecraft 1.8
-- Mods, Shader, Resourcepacks und Modpacks von Modrinth, mit Kategorien und Abhängigkeiten
+- Mods, Shader, Resourcepacks und Modpacks von Modrinth und CurseForge (eigener API-Schlüssel nötig, bleibt verschlüsselt auf deinem PC), mit Kategorien und Abhängigkeiten
 - Bei Modpacks wählst du vorher aus, welche Dateien mitkommen
 - Hinweis bei Mod-Updates, ein Klick aktualisiert alle
 - Dein Skin in 3D, mit Animationen zum Auswählen
@@ -104,7 +107,9 @@ Der Mod liegt in `mod/` und braucht JDK 25 für Gradle:
 ```
 cd mod
 gradlew build
-copy build\libs\kecksclient-1.0.0.jar ..\assets\kecksclient.jar
+copy build\libs\kecksclient-4.0.0.jar ..\assets\kecksclient.jar
+gradlew -Pmc=26.1.2 clean build
+copy build\libs\kecksclient-4.0.0.jar ..\assets\kecksclient-26.1.jar
 ```
 
 </details>

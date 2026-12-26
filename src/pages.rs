@@ -68,12 +68,8 @@ fn play_progress(ui: &mut Ui, size: egui::Vec2, label: &str, fraction: Option<f3
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter();
     let full = rect;
-    let rect = if theme::device() { rect.shrink(4.0) } else { rect };
-    if theme::device() {
-        crate::kit::well(painter, full);
-    } else {
-        painter.rect_filled(rect, theme::R_CONTROL, theme::HOVER());
-    }
+    let rect = rect.shrink(4.0);
+    crate::kit::well(painter, full);
     match fraction {
         Some(f) => {
             let shown = theme::glide(ui.ctx(), egui::Id::unique("play-progress"), f, 0.3);
@@ -234,7 +230,7 @@ impl App {
                 (hero.left() + 40.0, hero.center().y, None)
             }
             None => {
-                painter.rect_filled(hero, theme::R_CARD, if theme::device() { theme::RAIL() } else { theme::CARD() });
+                painter.rect_filled(hero, theme::R_CARD, theme::RAIL());
                 let px = (hero.height() * 0.62 / 16.0).min(hero.width() * 0.4 / 23.0).floor();
                 let art = pos2(hero.right() - 23.0 * px - 40.0, hero.center().y - 8.0 * px);
                 let eaten = self.cookie_progress(ui);
@@ -243,9 +239,7 @@ impl App {
                 (hero.left() + 44.0, hero.center().y, Some((art, px)))
             }
         };
-        if theme::device() {
-            crate::kit::bezel(&painter, hero);
-        }
+        crate::kit::bezel(&painter, hero);
         let max_text = art.map_or(hero.width() * 0.6, |(a, _)| a.x - left - 40.0);
         let (ink, soft) = if texture.is_some() { (Color32::from_rgb(0xf5, 0xea, 0xdb), Color32::from_rgb(0xd6, 0xc4, 0xb2)) } else { (theme::TEXT(), theme::MUTED()) };
         let title = painter.layout(instance.name.clone(), theme::pixel(48.0), ink, max_text);

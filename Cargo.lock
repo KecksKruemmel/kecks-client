@@ -1216,6 +1216,7 @@ dependencies = [
  "eframe",
  "embed-resource",
  "image",
+ "png",
  "serde_json",
  "windows",
  "windows-sys 0.101.0",
