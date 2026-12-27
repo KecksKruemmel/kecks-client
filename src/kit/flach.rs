@@ -150,7 +150,7 @@ pub fn clipped(p: &Painter, at: Pos2, words: &str, font: egui::FontId, width: f3
     rect
 }
 
-pub fn nav(ui: &Ui, rect: Rect, sign: &str, name: &str, on: bool) -> Response {
+pub fn nav(ui: &Ui, rect: Rect, _sign: &str, name: &str, on: bool) -> Response {
     let (r, hover) = press(ui, rect, ("nav", name));
     let lit = ui.ctx().animate_bool_with_time(r.id.with("l"), on, pace(0.14));
     let p = ui.painter();
@@ -158,9 +158,8 @@ pub fn nav(ui: &Ui, rect: Rect, sign: &str, name: &str, on: bool) -> Response {
     if lit > 0.5 {
         p.add(key_shape(rect, false, hover, lit));
     }
-    let ink = now().muted.lerp_to_gamma(now().text, lit.max(hover * 0.6));
-    icon(p, sign, rect.left_center() + vec2(18.0, 0.0), ink);
-    strong(p, rect.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, name, 13.0, ink);
+    let ink = now().muted.lerp_to_gamma(now().text, hover * 0.6).lerp_to_gamma(now().accent, lit);
+    text(p, rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, name, 13.0, ink);
     ring(ui, &r, rect, 6.0);
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
     r
@@ -191,11 +190,12 @@ pub fn button(ui: &Ui, rect: Rect, sign: &str, name: &str, kind: Kind) -> Respon
     } else {
         p.add(stoff::face(rect, 7.0, back, down));
     }
-    let wide = p.layout_no_wrap(name.to_owned(), caps(13.0), ink).size().x;
-    let sign_wide = if sign.is_empty() { 0.0 } else if name.is_empty() { 16.0 } else { 22.0 };
-    let left = rect.center().x - (wide + sign_wide) / 2.0;
-    icon(p, sign, pos2(left + 8.0, rect.center().y), ink);
-    strong(p, pos2(left + sign_wide, rect.center().y), Align2::LEFT_CENTER, name, 13.0, ink);
+    if name.is_empty() {
+        icon(p, sign, rect.center(), ink);
+    } else {
+        let font = if kind == Kind::Main { caps(13.0) } else { thin(13.0) };
+        p.text(rect.center(), Align2::CENTER_CENTER, name, font, ink);
+    }
     ring(ui, &r, rect, 6.0);
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
     r
@@ -210,7 +210,7 @@ pub fn switch(ui: &Ui, right: Pos2, on: &mut bool, name: &str) -> Response {
     }
     let t = ui.ctx().animate_bool_with_time(r.id, *on, pace(0.14));
     stoff::toggle(ui.painter(), rect, t, hover);
-    ring(ui, &r, rect, 10.0);
+    ring(ui, &r, rect, 5.0);
     let state = *on;
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, state, name));
     r
@@ -231,8 +231,8 @@ pub fn segment(ui: &Ui, rect: Rect, id: &str, at: usize, names: &[&str]) -> Opti
     for (i, name) in names.iter().enumerate() {
         let cell = Rect::from_min_size(inner.min + vec2(i as f32 * w, 0.0), vec2(w, inner.height()));
         let (r, hover) = press(ui, cell, (id, i));
-        let ink = if i == at { l.text } else { l.muted.lerp_to_gamma(l.text, hover) };
-        strong(p, cell.center(), Align2::CENTER_CENTER, name, 12.5, ink);
+        let ink = if i == at { l.accent } else { l.muted.lerp_to_gamma(l.text, hover) };
+        text(p, cell.center(), Align2::CENTER_CENTER, name, 12.5, ink);
         ring(ui, &r, cell.shrink(1.0), 5.0);
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, i == at, format!("{id} {name}")));
         if r.clicked() && i != at {
@@ -264,8 +264,7 @@ pub fn slider(ui: &Ui, left: Pos2, width: f32, id: &str, value: &mut f32, range:
     let p = ui.painter();
     let c = pos2(track.left() + width * t, track.center().y);
     stoff::track(p, track, t, l.accent);
-    p.circle_filled(c, 12.0, l.accent.gamma_multiply(0.18 * hot));
-    p.add(stoff::small_knob(c, 8.0, hot));
+    p.add(stoff::cap(Rect::from_center_size(c, vec2(13.0, 20.0)), hot));
     let v = *value as f64;
     r.widget_info(|| egui::WidgetInfo::slider(true, v, id));
     r
@@ -283,33 +282,7 @@ pub fn keycap(p: &Painter, right: Pos2, name: &str, ink: Color32) {
 }
 
 pub fn tile(ui: &Ui, rect: Rect, look: &Look, on: bool) -> Response {
-    let (r, hover) = press(ui, rect, ("theme", look.id));
-    let p = ui.painter();
-    let shot = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - 24.0));
-    let q = p.with_clip_rect(shot);
-    let line = if look.dark { Color32::from_white_alpha(18) } else { Color32::from_black_alpha(26) };
-    p.add(stoff::shade(shot, 8.0, 1.0));
-    p.rect_filled(shot, 8.0, look.plate);
-    let side = Rect::from_min_max(shot.min, pos2(shot.left() + shot.width() * 0.3, shot.bottom()));
-    p.rect_filled(side, egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, look.well);
-    for i in 0..3 {
-        let y = shot.top() + 12.0 + i as f32 * 9.0;
-        q.rect_filled(Rect::from_min_size(pos2(side.left() + 8.0, y), vec2(side.width() - 18.0 - i as f32 * 4.0, 3.0)), 1.5, if i == 0 { look.text } else { look.muted.gamma_multiply(0.7) });
-    }
-    let card = Rect::from_min_max(pos2(side.right() + 9.0, shot.top() + 10.0), shot.max - vec2(9.0, 10.0));
-    q.rect(card, 4.0, look.key, Stroke::new(1.0, line), StrokeKind::Inside);
-    q.rect_filled(Rect::from_min_size(card.min + vec2(8.0, 8.0), vec2(card.width() * 0.45, 3.0)), 1.5, look.text);
-    q.rect_filled(Rect::from_min_size(card.min + vec2(8.0, 15.0), vec2(card.width() * 0.3, 3.0)), 1.5, look.muted);
-    q.rect_filled(Rect::from_min_size(card.right_bottom() - vec2(30.0, 14.0), vec2(22.0, 7.0)), 2.5, look.accent);
-    p.rect_stroke(shot, 8.0, Stroke::new(1.0, line), StrokeKind::Inside);
-    if on {
-        p.rect_stroke(shot.expand(2.0), 10.0, Stroke::new(2.0, now().accent), StrokeKind::Outside);
-    } else if hover > 0.0 {
-        p.rect_stroke(shot, 8.0, Stroke::new(1.0, soft(0.35 * hover)), StrokeKind::Outside);
-    }
-    strong(p, pos2(rect.left() + 2.0, rect.bottom() - 9.0), Align2::LEFT_CENTER, super::sprache::tr(look.name), 12.0, if on { now().text } else { now().muted.lerp_to_gamma(now().text, hover) });
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, super::sprache::tr(look.name)));
-    r
+    chip(ui, rect, look, on)
 }
 
 pub fn chip(ui: &Ui, rect: Rect, look: &Look, on: bool) -> Response {
@@ -317,9 +290,12 @@ pub fn chip(ui: &Ui, rect: Rect, look: &Look, on: bool) -> Response {
     let p = ui.painter();
     p.add(stoff::lit(rect, 7.0, look.key.lerp_to_gamma(look.text, 0.05 * hover), r.is_pointer_button_down_on(), f32::from(on)));
     let name = super::sprache::tr(look.name);
-    clipped(p, rect.left_center() + vec2(12.0, 0.0), name, caps(12.0), rect.width() - 40.0, look.text);
+    clipped(p, rect.left_center() + vec2(12.0, 0.0), name, thin(12.5), rect.width() - 56.0, look.text);
     let dot = rect.right_center() - vec2(16.0, 0.0);
-    p.circle_filled(dot, 5.0, look.accent);
+    p.rect_filled(Rect::from_center_size(dot, Vec2::splat(10.0)), 2.0, look.accent);
+    if on {
+        icon(p, "haken", dot - vec2(18.0, 0.0), look.accent);
+    }
     ring(ui, &r, rect, 7.0);
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
     r
@@ -350,13 +326,13 @@ pub struct Card {
 
 pub fn card_rows(p: &Painter, min: Pos2, width: f32, rows: usize, row: f32) -> Card {
     let rect = Rect::from_min_size(min, vec2(width, rows as f32 * row));
-    p.add(stoff::face(rect, 10.0, now().key, false));
+    groove(p, rect.left_top(), rect.right_top());
     Card { rect, y: min.y, row, first: true }
 }
 
 impl Card {
     pub fn row(&mut self, p: &Painter, title: &str, help: &str) -> Pos2 {
-        let (left, right) = (self.rect.left() + 16.0, self.rect.right() - 16.0);
+        let (left, right) = (self.rect.left() + 2.0, self.rect.right() - 2.0);
         if !self.first {
             groove(p, pos2(left, self.y), pos2(right, self.y));
         }
@@ -364,9 +340,9 @@ impl Card {
         let mid = self.y + self.row / 2.0;
         self.y += self.row;
         if help.is_empty() {
-            strong(p, pos2(left, mid), Align2::LEFT_CENTER, title, 13.5, now().text);
+            text(p, pos2(left, mid), Align2::LEFT_CENTER, title, 13.5, now().text);
         } else {
-            strong(p, pos2(left, mid - 9.0), Align2::LEFT_CENTER, title, 13.5, now().text);
+            text(p, pos2(left, mid - 9.0), Align2::LEFT_CENTER, title, 13.5, now().text);
             text(p, pos2(left, mid + 9.0), Align2::LEFT_CENTER, help, 12.0, now().muted);
         }
         pos2(right, mid)

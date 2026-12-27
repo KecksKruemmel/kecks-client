@@ -1,8 +1,13 @@
 use eframe::egui::{self, CursorIcon, ResizeDirection, Sense, ViewportCommand, pos2, vec2};
 use crate::lang::tr;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
-
+use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE,
+};
+use windows_sys::core::BOOL;
 
 const EDGE: f32 = 5.0;
 
@@ -13,6 +18,47 @@ pub fn round_corners(frame: &eframe::Frame) {
     unsafe {
         DwmSetWindowAttribute(h.hwnd.get() as _, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &pref as *const _ as *const _, size_of_val(&pref) as u32);
     }
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+pub fn first_instance() -> bool {
+    let root = crate::net::sha1_hex(crate::store::ROOT.as_os_str().as_encoded_bytes());
+    let name = wide(&format!("Local\\KecksClient-{root}"));
+    let (class, title) = (wide("Window Class"), wide("Kecks Client"));
+    unsafe {
+        CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        if GetLastError() != ERROR_ALREADY_EXISTS {
+            return true;
+        }
+        let other = FindWindowW(class.as_ptr(), title.as_ptr());
+        if !other.is_null() {
+            if IsIconic(other) != 0 {
+                ShowWindow(other, SW_RESTORE);
+            }
+            SetForegroundWindow(other);
+        }
+    }
+    false
+}
+
+pub fn close_windows(pid: u32) -> bool {
+    unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> BOOL {
+        let mut owner = 0;
+        unsafe {
+            let (pid, found) = &mut *(data as *mut (u32, bool));
+            GetWindowThreadProcessId(hwnd, &mut owner);
+            if owner == *pid && IsWindowVisible(hwnd) != 0 {
+                *found |= PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0;
+            }
+        }
+        1
+    }
+    let mut state = (pid, false);
+    unsafe { EnumWindows(Some(each), &mut state as *mut (u32, bool) as LPARAM) };
+    state.1
 }
 
 fn maximized(ctx: &egui::Context) -> bool {

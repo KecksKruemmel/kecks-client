@@ -32,18 +32,17 @@ public final class DiscordPresence extends Module {
 	}
 
 	protected void onToggle() {
-		if (enabled) {
+		if (!enabled) worker = null;
+	}
+
+	public void tick(Minecraft mc) {
+		if (worker == null) {
 			start = System.currentTimeMillis() / 1000;
 			Thread t = new Thread(this::run, "kecksclient-discord");
 			t.setDaemon(true);
 			worker = t;
 			t.start();
-		} else {
-			worker = null;
 		}
-	}
-
-	public void tick(Minecraft mc) {
 		if (mc.level == null) details = "Im Menü";
 		else if (mc.hasSingleplayerServer()) details = "Einzelspieler";
 		else if (server.value && mc.getCurrentServer() != null) details = "Auf " + mc.getCurrentServer().ip;

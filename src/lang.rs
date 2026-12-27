@@ -43,7 +43,7 @@ pub fn tr(text: &'static str) -> &'static str {
     if index == 0 {
         return text;
     }
-    tables()[index].get(text).map_or(text, |v| v.as_str())
+    tables()[index].get(text).map_or_else(|| crate::kit::sprache::tr(text), |v| v.as_str())
 }
 
 pub fn fill(template: &str, named: &[(&str, String)], positional: &[String]) -> String {

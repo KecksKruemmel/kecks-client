@@ -1,6 +1,5 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Response, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use crate::kit;
-use crate::lang::tr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 
@@ -18,7 +17,6 @@ pub struct Palette {
     pub on_accent: Color32,
     pub ok: Color32,
     pub danger: Color32,
-    pub top: Color32,
     pub dark: bool,
 }
 
@@ -27,7 +25,7 @@ const fn hex(h: u32) -> Color32 {
 }
 
 #[allow(clippy::too_many_arguments)]
-const fn palette(bg: u32, rail: u32, card: u32, hover: u32, line: u32, text: u32, muted: u32, accent: u32, accent_hi: u32, on_accent: u32, top: u32, dark: bool) -> Palette {
+const fn palette(bg: u32, rail: u32, card: u32, hover: u32, line: u32, text: u32, muted: u32, accent: u32, accent_hi: u32, on_accent: u32, dark: bool) -> Palette {
     Palette {
         bg: hex(bg),
         rail: hex(rail),
@@ -41,18 +39,17 @@ const fn palette(bg: u32, rail: u32, card: u32, hover: u32, line: u32, text: u32
         on_accent: hex(on_accent),
         ok: if dark { hex(0x9cd07c) } else { hex(0x4f8f35) },
         danger: if dark { hex(0xe8725e) } else { hex(0xc4472f) },
-        top: hex(top),
         dark,
     }
 }
 
 const OWN: [(&str, &str, Palette); 6] = [
-    ("keks", "Keks", palette(0x17110d, 0x100b08, 0x221913, 0x2e221a, 0x3d2d22, 0xf5eadb, 0xa6907b, 0xe8a95b, 0xf4be78, 0x2b1709, 0x1a130e, true)),
-    ("zartbitter", "Zartbitter", palette(0x0d0a09, 0x070505, 0x181210, 0x221a17, 0x30251f, 0xf0e6dc, 0x97857a, 0xd98a4e, 0xe9a06a, 0x1f0f05, 0x120e0c, true)),
-    ("milchkeks", "Milchkeks", palette(0xf4ecdf, 0xeadfcd, 0xfffaf2, 0xefe4d3, 0xdccdb6, 0x2a1c12, 0x7c6652, 0xc8742c, 0xb5641f, 0xfffaf2, 0xe9dcc8, false)),
-    ("minze", "Minzschoko", palette(0x0f1513, 0x0a0f0d, 0x17201d, 0x1f2b27, 0x2b3a35, 0xe6f2ec, 0x8aa399, 0x7fd1b0, 0x9be0c4, 0x0b2219, 0x121a17, true)),
-    ("himbeere", "Himbeere", palette(0x160f11, 0x0f0a0b, 0x21161a, 0x2c1d22, 0x3b2830, 0xf5e6ea, 0xa88c94, 0xee7a98, 0xf596ae, 0x2a0b14, 0x1b1215, true)),
-    ("nacht", "Mitternacht", palette(0x111214, 0x0b0c0d, 0x1a1c1f, 0x23262a, 0x2f3338, 0xeceef1, 0x8c929a, 0xe8a95b, 0xf4be78, 0x2b1709, 0x16171a, true)),
+    ("keks", "Keks", palette(0x17110d, 0x100b08, 0x221913, 0x2e221a, 0x3d2d22, 0xf5eadb, 0xa6907b, 0xe8a95b, 0xf4be78, 0x2b1709, true)),
+    ("zartbitter", "Zartbitter", palette(0x0d0a09, 0x070505, 0x181210, 0x221a17, 0x30251f, 0xf0e6dc, 0x97857a, 0xd98a4e, 0xe9a06a, 0x1f0f05, true)),
+    ("milchkeks", "Milchkeks", palette(0xf4ecdf, 0xeadfcd, 0xfffaf2, 0xefe4d3, 0xdccdb6, 0x2a1c12, 0x7c6652, 0xc8742c, 0xb5641f, 0xfffaf2, false)),
+    ("minze", "Minzschoko", palette(0x0f1513, 0x0a0f0d, 0x17201d, 0x1f2b27, 0x2b3a35, 0xe6f2ec, 0x8aa399, 0x7fd1b0, 0x9be0c4, 0x0b2219, true)),
+    ("himbeere", "Himbeere", palette(0x160f11, 0x0f0a0b, 0x21161a, 0x2c1d22, 0x3b2830, 0xf5e6ea, 0xa88c94, 0xee7a98, 0xf596ae, 0x2a0b14, true)),
+    ("nacht", "Mitternacht", palette(0x111214, 0x0b0c0d, 0x1a1c1f, 0x23262a, 0x2f3338, 0xeceef1, 0x8c929a, 0xe8a95b, 0xf4be78, 0x2b1709, true)),
 ];
 
 pub const ACCENTS: [u32; 8] = [0xe8a95b, 0xd98a4e, 0xe8725e, 0xee7a98, 0xb79cf0, 0x6fa8f5, 0x7fd1b0, 0x9cd07c];
@@ -79,7 +76,6 @@ impl Palette {
             on_accent: ink_on(l.accent),
             ok: if l.dark { hex(0x9cd07c) } else { hex(0x3f7d28) },
             danger: if l.dark { hex(0xe8725e) } else { hex(0xc4472f) },
-            top: l.key,
             dark: l.dark,
         }
     }
@@ -108,7 +104,7 @@ macro_rules! colors {
     )*};
 }
 
-colors!(BG bg, RAIL rail, CARD card, HOVER hover, LINE line, TEXT text, MUTED muted, ACCENT accent, ACCENT_HI accent_hi, ON_ACCENT on_accent, OK ok, DANGER danger, TOP_HOVER top);
+colors!(BG bg, RAIL rail, CARD card, HOVER hover, LINE line, TEXT text, MUTED muted, ACCENT accent, ACCENT_HI accent_hi, ON_ACCENT on_accent, OK ok, DANGER danger);
 
 pub fn hex_of(c: Color32) -> u32 {
     (c.r() as u32) << 16 | (c.g() as u32) << 8 | c.b() as u32
@@ -338,7 +334,7 @@ fn style(ctx: &egui::Context) {
 }
 
 pub fn button(ui: &mut Ui, label: &str, size: Vec2, primary: bool) -> Response {
-    let font = bold(if size.y >= 48.0 { 19.0 } else { 14.0 });
+    let font = if primary { bold(if size.y >= 48.0 { 17.0 } else { 14.0 }) } else { kit::thin(14.0) };
     let galley = ui.painter().layout_no_wrap(label.into(), font, if primary { ON_ACCENT() } else { TEXT() });
     let size = vec2(size.x.max(galley.size().x + 28.0), size.y);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
@@ -386,25 +382,29 @@ pub fn nav(ui: &mut Ui, label: &str, active: bool) -> bool {
     if on > 0.0 || hot > 0.0 {
         ui.painter().add(kit::key_shape(rect.shrink2(vec2(2.0, 1.0)), resp.is_pointer_button_down_on(), 0.0, on));
     }
-    let color = MUTED().lerp_to_gamma(TEXT(), on.max(hot * 0.6));
-    ui.painter().text(pos2(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, label, bold(13.5), color);
+    let color = MUTED().lerp_to_gamma(TEXT(), hot * 0.6).lerp_to_gamma(ACCENT(), on);
+    ui.painter().text(pos2(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, label, kit::thin(14.0), color);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
-pub struct Card(egui::Frame);
+pub struct Card(egui::Frame, bool);
 
 pub fn card() -> Card {
-    Card(egui::Frame::new().fill(CARD()).corner_radius(CornerRadius::same(12)).inner_margin(egui::Margin::same(16)))
+    Card(egui::Frame::new().fill(CARD()).corner_radius(CornerRadius::same(12)).inner_margin(egui::Margin::same(16)), true)
+}
+
+pub fn plain() -> Card {
+    Card(egui::Frame::new().inner_margin(egui::Margin::symmetric(2, 12)), false)
 }
 
 impl Card {
-    pub fn stroke(self, stroke: Stroke) -> Self {
-        Self(self.0.stroke(stroke))
+    pub fn picked(self, on: bool) -> Self {
+        Self(self.0.stroke(Stroke::new(if on { 1.0 } else { 0.0 }, Color32::TRANSPARENT)), self.1)
     }
 
     pub fn inner_margin(self, margin: egui::Margin) -> Self {
-        Self(self.0.inner_margin(margin))
+        Self(self.0.inner_margin(margin), self.1)
     }
 
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
@@ -412,11 +412,11 @@ impl Card {
         let under = ui.painter().add(egui::Shape::Noop);
         let shown = self.0.fill(Color32::TRANSPARENT).stroke(Stroke::new(ring.width, Color32::TRANSPARENT)).show(ui, body);
         let rect = shown.response.rect;
-        let mut shapes = vec![kit::card_shape(rect, CARD())];
-        if ring.width > 0.0 && ring.color != CARD() {
-            shapes.push(egui::epaint::RectShape::stroke(rect, 7.0, ring, egui::StrokeKind::Inside).into());
+        if !self.1 {
+            kit::groove(ui.painter(), rect.left_top(), rect.right_top());
+            return shown;
         }
-        ui.painter().set(under, egui::Shape::Vec(shapes));
+        ui.painter().set(under, if ring.width > 0.0 { kit::stoff::pressed(rect, 9.0, CARD()) } else { kit::card_shape(rect, CARD()) });
         shown
     }
 }
@@ -452,12 +452,12 @@ pub fn setting<R>(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
             if desc.is_empty() {
                 ui.allocate_ui_with_layout(vec2(text_width, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.set_min_width(text_width);
-                    ui.label(egui::RichText::new(title).font(bold(14.0)));
+                    ui.label(egui::RichText::new(title).font(kit::thin(14.0)));
                 });
             } else {
                 ui.vertical(|ui| {
                     ui.set_width(text_width);
-                    ui.label(egui::RichText::new(title).font(bold(14.0)));
+                    ui.label(egui::RichText::new(title).font(kit::thin(14.0)));
                     ui.add(egui::Label::new(egui::RichText::new(desc).color(MUTED()).size(12.5)).wrap());
                 });
             }
@@ -468,12 +468,12 @@ pub fn setting<R>(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
 }
 
 pub fn chip(ui: &mut Ui, label: &str, active: bool) -> Response {
-    let galley = ui.painter().layout_no_wrap(label.into(), bold(13.5), TEXT());
+    let galley = ui.painter().layout_no_wrap(label.into(), kit::thin(13.5), Color32::PLACEHOLDER);
     let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(28.0, 16.0), Sense::click());
     let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() && !active, 0.12);
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.18);
     ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
-    let color = MUTED().lerp_to_gamma(TEXT(), hot).lerp_to_gamma(TEXT(), on);
+    let color = MUTED().lerp_to_gamma(TEXT(), hot).lerp_to_gamma(ACCENT(), on);
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, active, label));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -489,7 +489,7 @@ pub fn section(ui: &mut Ui, title: &str, desc: &str, body: impl FnOnce(&mut Ui))
         ui.label(egui::RichText::new(desc).color(MUTED()));
     }
     ui.add_space(6.0);
-    card().show(ui, |ui| {
+    plain().show(ui, |ui| {
         ui.set_width(ui.available_width());
         body(ui);
     });
@@ -500,8 +500,8 @@ pub fn tab(ui: &mut Ui, rect: egui::Rect, label: &str, active: bool) -> bool {
     let resp = ui.interact(rect, ui.scope_id().with(("tab", label)), Sense::click());
     let hot = fade(ui.ctx(), resp.id.with("hover"), (resp.hovered() || resp.has_focus()) && !active, 0.12);
     let on = fade(ui.ctx(), resp.id.with("active"), active, 0.2);
-    let color = MUTED().lerp_to_gamma(TEXT(), on.max(hot * 0.6));
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, bold(14.0), color);
+    let color = MUTED().lerp_to_gamma(TEXT(), hot * 0.6).lerp_to_gamma(ACCENT(), on);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, kit::thin(14.0), color);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, active, label));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
@@ -515,52 +515,3 @@ pub fn tab_marker(ui: &Ui, rect: egui::Rect) {
     ui.painter().add(kit::key_shape(pill, false, 0.0, 1.0));
 }
 
-pub fn gear(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-    let (root, tip) = (6.6, 9.4);
-    let mut points = Vec::with_capacity(40);
-    for n in 0..8 {
-        let base = n as f32 * std::f32::consts::FRAC_PI_4;
-        for (offset, radius) in [(-0.27, root), (-0.17, tip), (0.17, tip), (0.27, root), (0.39, root)] {
-            let a = base + offset;
-            points.push(center + vec2(a.cos(), a.sin()) * radius);
-        }
-    }
-    let stroke = Stroke::new(1.7, color);
-    painter.add(egui::epaint::PathShape::closed_line(points, stroke));
-    painter.circle_stroke(center, 3.0, stroke);
-}
-
-pub fn icon_button(ui: &mut Ui, rect: egui::Rect, label: &str, active: bool, icon: impl FnOnce(&egui::Painter, egui::Pos2, Color32)) -> bool {
-    let resp = ui.interact(rect, ui.scope_id().with(("icon", label)), Sense::click());
-    let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus(), 0.12);
-    let on = fade(ui.ctx(), resp.id.with("active"), active, 0.2);
-    let rect = egui::Rect::from_center_size(rect.center(), rect.size() * press_scale(ui, &resp));
-    ui.painter().add(kit::key_shape(rect.shrink(1.0), resp.is_pointer_button_down_on(), hot, on));
-    icon(ui.painter(), rect.center(), MUTED().lerp_to_gamma(TEXT(), hot).lerp_to_gamma(ACCENT(), on));
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
-    resp.on_hover_text(label).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
-}
-
-pub fn account_chip(ui: &mut Ui, right_center: egui::Pos2, name: Option<&str>, active: bool) -> Response {
-    let label = name.unwrap_or(tr("Anmelden"));
-    let galley = ui.painter().layout_no_wrap(label.into(), bold(13.5), TEXT());
-    let width = galley.size().x + if name.is_some() { 50.0 } else { 28.0 };
-    let rect = egui::Rect::from_min_size(pos2(right_center.x - width, right_center.y - 17.0), vec2(width, 34.0));
-    let resp = ui.interact(rect, ui.scope_id().with("account"), Sense::click());
-    let hot = fade(ui.ctx(), resp.id.with("hover"), resp.hovered() || resp.has_focus() || active, 0.12);
-    let fill = if name.is_some() { TOP_HOVER().lerp_to_gamma(CARD(), hot) } else { ACCENT().lerp_to_gamma(ACCENT_HI(), hot) };
-    let rect = egui::Rect::from_center_size(rect.center(), rect.size() * press_scale(ui, &resp));
-    ui.painter().add(kit::key_tinted(rect, resp.is_pointer_button_down_on(), fill));
-    if let Some(name) = name {
-        let avatar = pos2(rect.left() + 19.0, rect.center().y);
-        ui.painter().circle_filled(avatar, 12.0, ACCENT());
-        let initial: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-        ui.painter().text(avatar, Align2::CENTER_CENTER, initial, bold(13.0), ON_ACCENT());
-        ui.painter().galley(pos2(rect.left() + 38.0, rect.center().y - galley.size().y / 2.0), galley, TEXT());
-    } else {
-        let text = ui.painter().layout_no_wrap(label.into(), bold(13.5), ON_ACCENT());
-        ui.painter().galley(rect.center() - text.size() / 2.0, text, ON_ACCENT());
-    }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-}

@@ -76,7 +76,7 @@ impl App {
         let s = &mut self.settings;
         theme::section(ui, tr("Farbschema"), tr("Gilt sofort für den ganzen Launcher."), |ui| {
             let gap = 12.0;
-            let columns = ((ui.available_width() + gap) / (180.0 + gap)).floor().max(1.0) as usize;
+            let columns = if ui.available_width() > 720.0 { 4 } else { 3 };
             let width = (ui.available_width() - gap * (columns - 1) as f32) / columns as f32;
             for row in theme::THEMES.chunks(columns) {
                 ui.horizontal(|ui| {
@@ -143,7 +143,7 @@ impl App {
     }
 
     pub fn cf_key_card(&mut self, ui: &mut Ui) {
-        theme::card().show(ui, |ui| {
+        theme::plain().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(tr("CurseForge braucht einen eigenen Schlüssel")).font(theme::bold(15.0)));
             ui.label(muted(tr("Auf console.curseforge.com kostenlos anmelden, einen API-Schlüssel erstellen und hier einfügen. Er wird verschlüsselt auf diesem PC gespeichert und nirgends sonst hingeschickt.")));
@@ -247,9 +247,13 @@ impl App {
             self.mod_config = Some((instance.id.clone(), client_mod::load(&instance)));
         }
         let mut error = None;
+        let running = self.running;
         let Some((_, config)) = &mut self.mod_config else { return };
         for group in ["HUD", "PvP", "Spiel", "Optik", "Leistung"] {
             theme::section(ui, tr(group), "", |ui| {
+                if running {
+                    ui.disable();
+                }
                 let list: Vec<_> = client_mod::MODULES.iter().filter(|m| m.group == group).collect();
                 ui.columns(2, |cols| {
                     for (n, module) in list.iter().enumerate() {
@@ -337,7 +341,7 @@ impl App {
 }
 
 fn about(ui: &mut Ui) {
-    theme::card().show(ui, |ui| {
+    theme::plain().show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(64.0, 64.0), egui::Sense::hover());
@@ -356,8 +360,8 @@ fn about(ui: &mut Ui) {
 }
 
 fn theme_card(ui: &mut Ui, width: f32, id: &'static str, name: &'static str, p: &theme::Palette, active: bool) -> egui::Response {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 124.0), egui::Sense::hover());
-    crate::kit::flach::tile(ui, rect, &p.look(id, name), active)
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 38.0), egui::Sense::hover());
+    crate::kit::flach::chip(ui, rect, &p.look(id, name), active)
 }
 
 fn swatch(ui: &mut Ui, color: egui::Color32, active: bool, hint: &str) -> egui::Response {

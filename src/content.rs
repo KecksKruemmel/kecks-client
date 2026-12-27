@@ -46,7 +46,7 @@ pub fn toggle(entry: &Entry) -> Result<()> {
     if target.exists() {
         return Err(tr("Die Datei gibt es schon").into());
     }
-    fs::rename(&entry.path, target).ctx(tr("Umschalten"))
+    crate::store::rename(&entry.path, &target).ctx(tr("Umschalten"))
 }
 
 pub fn add_file(source: &Path, dir: &Path) -> Result<()> {
@@ -57,6 +57,11 @@ pub fn add_file(source: &Path, dir: &Path) -> Result<()> {
     }
     fs::copy(source, target).ctx(tr("Kopieren"))?;
     Ok(())
+}
+
+pub fn in_use(world: &Path) -> bool {
+    const ERROR_LOCK_VIOLATION: i32 = 33;
+    fs::read(world.join("session.lock")).is_err_and(|e| e.raw_os_error() == Some(ERROR_LOCK_VIOLATION))
 }
 
 fn zip_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path) -> Result<()> {
@@ -76,6 +81,9 @@ fn zip_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path) -> Resul
 }
 
 pub fn backup_world(instance_id: &str, world: &Entry) -> Result<PathBuf> {
+    if in_use(&world.path) {
+        return Err(tr("Die Welt ist gerade in Minecraft offen").into());
+    }
     let dir = ROOT.join("backups").join(instance_id);
     fs::create_dir_all(&dir).ctx(tr("Backup-Ordner"))?;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -87,7 +95,7 @@ pub fn backup_world(instance_id: &str, world: &Entry) -> Result<PathBuf> {
         let _ = fs::remove_file(&part);
         return Err(e);
     }
-    fs::rename(&part, &target).ctx(tr("Backup"))?;
+    crate::store::rename(&part, &target).ctx(tr("Backup"))?;
     Ok(target)
 }
 
@@ -190,6 +198,20 @@ mod tests {
             varint(&mut out, v);
             assert_eq!(read_varint(&mut &out[..]).unwrap(), v);
         }
+    }
+
+    #[test]
+    fn open_world_is_not_backed_up() {
+        let path = ROOT.join("instances").join("test-lock").join("saves").join("Welt");
+        fs::create_dir_all(&path).unwrap();
+        assert!(!in_use(&path));
+        fs::write(path.join("session.lock"), b"lock").unwrap();
+        assert!(!in_use(&path));
+        let lock = fs::OpenOptions::new().write(true).open(path.join("session.lock")).unwrap();
+        lock.lock().unwrap();
+        assert!(in_use(&path));
+        let world = Entry { path, name: "Welt".into(), size: 0, enabled: true };
+        assert!(backup_world("test-lock", &world).is_err());
     }
 
     #[test]

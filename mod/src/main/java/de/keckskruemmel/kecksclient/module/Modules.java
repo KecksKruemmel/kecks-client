@@ -163,6 +163,8 @@ public final class Modules {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("kecksclient.json");
 
+	public static boolean savingOptions;
+
 	private Modules() {
 	}
 

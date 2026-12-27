@@ -108,6 +108,10 @@ pub fn install(payload: &[u8], opts: &Options) -> Result<PathBuf, String> {
 }
 
 pub fn uninstall(remove_data: bool) -> Result<(), String> {
+    let dir = install_dir();
+    if std::fs::remove_file(dir.join(EXE)).is_err() && dir.join(EXE).exists() {
+        return Err(tr("Kecks Client läuft noch. Bitte schließen und erneut versuchen.").into());
+    }
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
@@ -119,10 +123,6 @@ pub fn uninstall(remove_data: bool) -> Result<(), String> {
     delete_tree(UNINSTALL_KEY);
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, std::ptr::null(), std::ptr::null()) };
 
-    let dir = install_dir();
-    if std::fs::remove_file(dir.join(EXE)).is_err() && dir.join(EXE).exists() {
-        return Err(tr("Kecks Client läuft noch. Bitte schließen und erneut versuchen.").into());
-    }
     if remove_data {
         let _ = std::fs::remove_dir_all(data_dir());
     }

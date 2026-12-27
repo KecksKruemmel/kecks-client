@@ -107,9 +107,9 @@ Der Mod liegt in `mod/` und braucht JDK 25 für Gradle:
 ```
 cd mod
 gradlew build
-copy build\libs\kecksclient-4.0.0.jar ..\assets\kecksclient.jar
+copy build\libs\kecksclient-4.2.0.jar ..\assets\kecksclient.jar
 gradlew -Pmc=26.1.2 clean build
-copy build\libs\kecksclient-4.0.0.jar ..\assets\kecksclient-26.1.jar
+copy build\libs\kecksclient-4.2.0.jar ..\assets\kecksclient-26.1.jar
 ```
 
 </details>

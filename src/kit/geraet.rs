@@ -114,7 +114,7 @@ pub fn thin(size: f32) -> FontId {
 }
 
 pub fn spaced(p: &Painter, at: Pos2, anchor: Align2, text: &str, size: f32, color: Color32) -> Rect {
-    p.text(at, anchor, text, caps(size + 1.5), color)
+    p.text(at, anchor, text, if size < 13.0 { thin(size + 1.5) } else { caps(size + 1.5) }, color)
 }
 
 pub fn label(p: &Painter, at: Pos2, text: &str) -> Rect {
@@ -195,7 +195,7 @@ pub fn lever(ui: &mut Ui, center: Pos2, on: &mut bool, name: &str) -> Response {
 pub fn key_shape(rect: Rect, down: bool, hover: f32, on: f32) -> Shape {
     let l = now();
     let toward = if l.dark { Color32::WHITE } else { l.muted };
-    stoff::lit(rect, 7.0, l.key.lerp_to_gamma(toward, 0.07 * hover).lerp_to_gamma(l.accent, 0.10 * on), down, on)
+    stoff::lit(rect, 7.0, l.key.lerp_to_gamma(toward, 0.07 * hover), down, on)
 }
 
 pub fn key_tinted(rect: Rect, down: bool, tint: Color32) -> Shape {
@@ -220,7 +220,7 @@ pub fn key(ui: &mut Ui, rect: Rect, id: impl egui::AsIdSalt, lit: bool, paint: i
     if resp.has_focus() {
         ui.painter().rect_stroke(rect, 7.0, Stroke::new(1.0, l.accent), egui::StrokeKind::Inside);
     }
-    paint(ui.painter(), rect, l.text.gamma_multiply(0.72).lerp_to_gamma(l.text, hover.max(on)));
+    paint(ui.painter(), rect, l.text.gamma_multiply(0.72).lerp_to_gamma(l.text, hover).lerp_to_gamma(l.accent, on));
     resp
 }
 
@@ -245,7 +245,7 @@ pub fn tab(ui: &mut Ui, rect: Rect, name: &str, on: bool) -> Response {
     if resp.has_focus() {
         p.rect_stroke(rect, 7.0, Stroke::new(1.0, l.accent), egui::StrokeKind::Inside);
     }
-    spaced(p, rect.center(), Align2::CENTER_CENTER, name, 11.5, l.muted.lerp_to_gamma(l.text, lit.max(hover * 0.6)));
+    spaced(p, rect.center(), Align2::CENTER_CENTER, name, 11.5, l.muted.lerp_to_gamma(l.text, hover * 0.6).lerp_to_gamma(l.accent, lit));
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
     resp
 }

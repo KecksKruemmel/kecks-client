@@ -44,8 +44,12 @@ pub struct Launch {
     pub dir: PathBuf,
 }
 
+fn cached(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
 fn cached_json(url: &str, path: &Path) -> Result<Value> {
-    if let Some(v) = fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+    if let Some(v) = cached(path) {
         return Ok(v);
     }
     let bytes = net::get_bytes(url)?;
@@ -61,8 +65,8 @@ fn check_id(id: &str) -> Result<&str> {
 
 fn vanilla_json(id: &str) -> Result<Value> {
     let path = ROOT.join("versions").join(check_id(id)?).join(format!("{id}.json"));
-    if path.exists() {
-        return cached_json("", &path);
+    if let Some(v) = cached(&path) {
+        return Ok(v);
     }
     let manifest: Value = get_json(MANIFEST)?;
     let url = manifest["versions"]

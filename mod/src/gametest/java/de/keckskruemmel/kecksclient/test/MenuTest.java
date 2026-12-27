@@ -10,6 +10,10 @@ import de.keckskruemmel.kecksclient.module.Profiles;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
 
 public final class MenuTest implements FabricClientGameTest {
 	@Override
@@ -155,6 +159,7 @@ public final class MenuTest implements FabricClientGameTest {
 			sp.getServer().runCommand("execute as @p at @p run summon item ~2.6 ~ ~0.7 {Item:{id:\"minecraft:iron_sword\",count:1}}");
 			sp.getServer().runCommand("execute as @p at @p run summon zombie ~5 ~ ~ {NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100}]}");
 			sp.getServer().runCommand("tellraw @a \"Hallo Player0\"");
+			sp.getServer().runCommand("execute as @p run say Player0 im Chat");
 			context.waitTicks(40);
 			sp.getServer().runCommand("execute as @p at @p run damage @e[type=zombie,limit=1,sort=nearest] 7");
 			context.waitTicks(5);
@@ -189,6 +194,12 @@ public final class MenuTest implements FabricClientGameTest {
 			String code = Profiles.export();
 			Modules.FULLBRIGHT.setEnabled(true);
 			Modules.CROSSHAIR.setEnabled(false);
+			context.runOnClient(c -> c.options.save());
+			try {
+				if (!Files.readString(FabricLoader.getInstance().getGameDir().resolve("options.txt")).contains("gamma:")) throw new AssertionError("gamma lost");
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
 			if (!Profiles.load("Test Eins") || Modules.FULLBRIGHT.enabled || !Modules.CROSSHAIR.enabled) throw new AssertionError("profile load");
 			Modules.FULLBRIGHT.setEnabled(true);
 			Modules.CROSSHAIR.setEnabled(false);

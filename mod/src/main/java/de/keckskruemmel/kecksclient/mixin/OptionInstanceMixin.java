@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class OptionInstanceMixin {
 	@Inject(method = "get", at = @At("HEAD"), cancellable = true)
 	private void kecksclient$override(CallbackInfoReturnable<Object> cir) {
-		if (!Modules.FULLBRIGHT.enabled && !Modules.NO_SHADOWS.enabled) return;
+		if (Modules.savingOptions || !Modules.FULLBRIGHT.enabled && !Modules.NO_SHADOWS.enabled) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.options == null) return;
 		if (Modules.FULLBRIGHT.enabled && (Object) this == mc.options.gamma()) cir.setReturnValue(16.0);

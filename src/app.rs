@@ -66,6 +66,7 @@ pub enum Source {
 pub enum Confirm {
     DeleteInstance(String),
     DeleteFile(std::path::PathBuf),
+    StopGame,
 }
 
 pub struct App {
@@ -99,6 +100,7 @@ pub struct App {
     pub console: Arc<Mutex<VecDeque<String>>>,
     pub game: Arc<Mutex<Option<Child>>>,
     pub running: bool,
+    pub stopping: Option<Instant>,
     pub ready: Arc<Mutex<Option<Duration>>>,
     pub category: Option<&'static str>,
     pub sort: &'static str,
@@ -127,11 +129,21 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<(std::path::PathBuf, String)>) -> Self {
         let (tx, rx) = channel();
-        let mut settings = store::load::<Settings>("settings.json");
+        crate::lang::set("auto");
+        let mut problem = None;
+        let mut settings: Settings = store::load("settings.json").unwrap_or_else(|e| {
+            problem = Some(e);
+            Settings::default()
+        });
         settings.keep_look();
         crate::lang::set(&std::env::var("KECKSCLIENT_LANG").ok().filter(|_| shot.is_some()).unwrap_or_else(|| settings.language.clone()));
         theme::apply(&cc.egui_ctx, &settings);
-        let instances: Vec<Instance> = store::load("instances.json");
+        let instances: Result<Vec<Instance>> = store::load("instances.json");
+        let first_start = instances.as_ref().is_ok_and(Vec::is_empty);
+        let instances = instances.unwrap_or_else(|e| {
+            problem = Some(e);
+            Vec::new()
+        });
         let (shot_page, shot_section) = shot.as_ref().map_or(("home", None), |(_, p)| match p.split_once(':') {
             Some((page, n)) => (page, n.parse().ok()),
             None => (p.as_str(), None),
@@ -169,6 +181,7 @@ impl App {
             console: Arc::default(),
             game: Arc::default(),
             running: false,
+            stopping: None,
             ready: Arc::default(),
             category: None,
             sort: "relevance",
@@ -193,7 +206,7 @@ impl App {
             shot: shot.map(|(path, _)| (path, Instant::now(), false)),
             shot_done: Arc::default(),
         };
-        if app.instances.is_empty() {
+        if first_start {
             let mut first = Instance { name: tr("Kecks 1.21.11").into(), version: "1.21.11".into(), loader: Loader::Fabric, ..Default::default() };
             first.id = store::new_id(&first.name, &[]);
             app.instances.push(first);
@@ -204,16 +217,41 @@ impl App {
         if app.settings.check_updates && app.shot.is_none() {
             app.check_updates(true);
         }
+        if let Some(problem) = problem {
+            app.error(problem);
+        }
         app
     }
 
     fn refresh_account(&mut self) {
         let Some(account) = self.account.clone().filter(|a| a.expires < auth::now() + 3600) else { return };
-        self.spawn(move || auth::refreshed(&account), |app, result| {
+        let generation = self.login_generation.load(Ordering::SeqCst);
+        self.spawn(move || auth::refreshed(&account), move |app, result| {
             if let Ok(account) = result {
-                app.account = Some(account);
+                app.adopt(account, generation);
             }
         });
+    }
+
+    fn adopt(&mut self, account: Account, generation: u32) {
+        let outdated = self.account.as_ref().is_some_and(|a| a.expires > account.expires);
+        if outdated || self.login_generation.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if self.account.as_ref().is_none_or(|a| a.token != account.token) {
+            let result = auth::save(&account);
+            self.report(result);
+        }
+        self.account = Some(account);
+    }
+
+    pub fn logout(&mut self) {
+        self.login_generation.fetch_add(1, Ordering::SeqCst);
+        auth::logout();
+        forget_skin();
+        self.account = None;
+        self.skin = Arc::new(crate::skin3d::Skin::keks());
+        self.skin_requested = false;
     }
 
     pub fn selected(&self) -> Option<&Instance> {
@@ -305,6 +343,7 @@ impl App {
         let game = self.game.clone();
         let ready = self.ready.clone();
         let clicked = Instant::now();
+        let generation = self.login_generation.load(Ordering::SeqCst);
         self.launching = Some(clicked);
         self.eaten = 0.0;
         self.bites = 0;
@@ -350,8 +389,8 @@ impl App {
                 *game.lock().unwrap() = Some(child);
                 Ok((account, instance))
             },
-            |app, (account, instance)| {
-                app.account = Some(account);
+            move |app, (account, instance)| {
+                app.adopt(account, generation);
                 if let Some(slot) = app.instances.iter_mut().find(|i| i.id == instance.id) {
                     *slot = instance;
                     app.save_instances();
@@ -384,10 +423,12 @@ impl App {
             },
             |app, status| {
                 app.running = false;
+                app.mod_config = None;
+                let stopped = app.stopping.take().is_some();
                 if app.settings.hide_on_launch {
                     app.ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
                 }
-                if status.is_some_and(|s| !s.success()) {
+                if !stopped && status.is_some_and(|s| !s.success()) {
                     if app.settings.console_on_crash {
                         app.page = Page::Console;
                     }
@@ -398,11 +439,12 @@ impl App {
     }
 
     pub fn stop_game(&mut self) {
-        if let Some(mut child) = self.game.lock().unwrap().take() {
+        let mut game = self.game.lock().unwrap();
+        let Some(child) = game.as_mut() else { return };
+        if self.stopping.is_some() || !window::close_windows(child.id()) {
             let _ = child.kill();
-            let _ = child.wait();
         }
-        self.running = false;
+        self.stopping = Some(Instant::now());
     }
 
     pub fn start_login(&mut self) {
@@ -436,7 +478,8 @@ impl App {
                 match result {
                     Ok(account) => {
                         app.info(tf!("Angemeldet als {}", account.name));
-                        app.account = Some(account);
+                        app.account = None;
+                        app.adopt(account, generation);
                         app.skin_requested = false;
                     }
                     Err(e) => app.error(e),
@@ -448,32 +491,36 @@ impl App {
     pub fn load_skin(&mut self) {
         let Some(account) = self.account.clone() else { return };
         self.skin_requested = true;
+        let generation = self.login_generation.load(Ordering::SeqCst);
         self.spawn(
             move || -> Result<_> {
                 let account = auth::refreshed(&account)?;
                 let skin = match auth::skin_url(&account.token)? {
                     Some((url, slim)) => {
                         let png = crate::net::get_bytes(&url)?;
-                        let skin = crate::skin3d::Skin::from_png(&png, slim);
-                        if skin.is_some() {
-                            forget_skin();
-                            let _ = store::write_atomic(&skin_cache(slim), &png);
-                        }
-                        skin
+                        crate::skin3d::Skin::from_png(&png, slim).map(|skin| (skin, png))
                     }
                     None => None,
                 };
                 Ok((account, skin))
             },
-            |app, result| match result {
-                Ok((account, skin)) => {
-                    app.account = Some(account);
-                    if let Some(skin) = skin {
-                        app.slim = skin.slim;
-                        app.skin = Arc::new(skin);
-                    }
+            move |app, result| {
+                if app.login_generation.load(Ordering::SeqCst) != generation {
+                    app.skin_requested = false;
+                    return;
                 }
-                Err(e) => app.error(e),
+                match result {
+                    Ok((account, skin)) => {
+                        app.adopt(account, generation);
+                        if let Some((skin, png)) = skin {
+                            forget_skin();
+                            let _ = store::write_atomic(&skin_cache(skin.slim), &png);
+                            app.slim = skin.slim;
+                            app.skin = Arc::new(skin);
+                        }
+                    }
+                    Err(e) => app.error(e),
+                }
             },
         );
     }
@@ -481,6 +528,7 @@ impl App {
     pub fn change_skin(&mut self, file: Option<std::path::PathBuf>) {
         let Some(account) = self.account.clone() else { return };
         let slim = self.slim;
+        let generation = self.login_generation.load(Ordering::SeqCst);
         self.task(
             move |progress| {
                 progress.set(tr("Skin ändern"), 0, 0);
@@ -489,9 +537,10 @@ impl App {
                     Some(path) => auth::upload_skin(&account.token, &std::fs::read(path).ctx(tr("Skin lesen"))?, slim)?,
                     None => auth::reset_skin(&account.token)?,
                 }
-                Ok(())
+                Ok(account)
             },
-            |app, ()| {
+            move |app, account| {
+                app.adopt(account, generation);
                 app.skin_requested = false;
                 app.info(tr("Skin geändert"));
             },
@@ -616,12 +665,16 @@ impl App {
 
     pub fn delete_confirmed(&mut self, confirm: Confirm) {
         match confirm {
+            Confirm::StopGame => self.stop_game(),
             Confirm::DeleteFile(path) => {
-                let result = store::recycle(&path);
+                let result = if content::in_use(&path) { Err(tr("Die Welt ist gerade in Minecraft offen").into()) } else { store::recycle(&path) };
                 self.report(result);
             }
             Confirm::DeleteInstance(id) => {
                 let Some(dir) = self.instances.iter().find(|i| i.id == id).map(Instance::dir) else { return };
+                if content::list(&dir.join("saves"), &[]).iter().any(|world| content::in_use(&world.path)) {
+                    return self.error(tr("Die Welt ist gerade in Minecraft offen"));
+                }
                 if dir.exists()
                     && let Err(e) = store::recycle(&dir)
                 {
@@ -711,27 +764,24 @@ impl App {
         let bar = ui.max_rect().shrink2(vec2(12.0, 0.0));
         window::drag_area(ui, bar);
         let mid = bar.center().y;
-        theme::cookie(ui.painter(), pos2(bar.left() + 22.0, mid - 14.0), 1.75);
-        let logo = ui.painter().text(pos2(bar.left() + 60.0, mid + 1.0), Align2::LEFT_CENTER, "Kecks", theme::pixel(20.0), theme::TEXT());
-        let logo = ui.painter().text(pos2(logo.right() + 6.0, mid + 1.0), Align2::LEFT_CENTER, "Client", theme::pixel(20.0), theme::ACCENT());
+        let logo = ui.painter().text(pos2(bar.left() + 22.0, mid), Align2::LEFT_CENTER, "Kecks", theme::pixel(18.0), theme::TEXT());
+        let logo = ui.painter().text(pos2(logo.right() + 5.0, mid), Align2::LEFT_CENTER, "Client", theme::pixel(18.0), theme::ACCENT());
 
+        window::controls(ui, bar.right_top());
         let right = bar.right() - window::CONTROLS_WIDTH - 10.0;
-        let gear = Rect::from_center_size(pos2(right - 20.0, mid), vec2(38.0, 38.0));
-        if theme::icon_button(ui, gear, tr("Einstellungen"), self.page == Page::Settings, theme::gear) {
-            self.page = Page::Settings;
-        }
-        let name = self.account.as_ref().map(|a| a.name.clone());
-        let chip = theme::account_chip(ui, pos2(gear.left() - 10.0, mid), name.as_deref(), self.page == Page::Skin);
-        if chip.clicked() {
+        let name = self.account.as_ref().map_or(tr("Anmelden").to_string(), |a| a.name.clone());
+        let wide = |text: &str| ui.painter().layout_no_wrap(text.into(), kit::thin(14.0), theme::TEXT()).size().x + 28.0;
+        let account = Rect::from_min_max(pos2(right - wide(&name), mid - 17.0), pos2(right, mid + 17.0));
+        let tabs: Vec<(Page, &str)> = Page::ALL.iter().filter(|p| p.0 != Page::Skin).map(|p| (p.0, tr(p.1))).collect();
+        let widths: Vec<f32> = tabs.iter().map(|t| wide(t.1)).collect();
+        let mut x = logo.right() + 22.0;
+        if theme::tab(ui, account, &name, false) {
             self.page = Page::Skin;
         }
-        window::controls(ui, bar.right_top());
-
-        let tabs: Vec<(Page, &str)> = Page::ALL.iter().filter(|p| p.0 != Page::Settings && p.0 != Page::Skin).map(|p| (p.0, tr(p.1))).collect();
-        let widths: Vec<f32> = tabs.iter().map(|t| ui.painter().layout_no_wrap(t.1.into(), theme::bold(14.0), theme::TEXT()).size().x + 28.0).collect();
-        let total: f32 = widths.iter().sum::<f32>() + 4.0 * (tabs.len() - 1) as f32;
-        let (left, right) = (logo.right() + 24.0, chip.rect.left() - 16.0);
-        let mut x = (bar.center().x - total / 2.0).clamp(left, (right - total).max(left));
+        if self.page == Page::Skin {
+            theme::tab_marker(ui, account);
+            theme::tab(ui, account, &name, true);
+        }
         let rects: Vec<Rect> = widths
             .iter()
             .map(|w| {
@@ -830,7 +880,7 @@ fn cached_skin() -> Option<crate::skin3d::Skin> {
     [false, true].into_iter().find_map(|slim| crate::skin3d::Skin::from_png(&std::fs::read(skin_cache(slim)).ok()?, slim))
 }
 
-pub fn forget_skin() {
+fn forget_skin() {
     for slim in [false, true] {
         let _ = std::fs::remove_file(skin_cache(slim));
     }

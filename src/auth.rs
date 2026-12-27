@@ -28,7 +28,7 @@ pub fn load() -> Option<Account> {
     serde_json::from_slice(&store::protect(&data, true).ok()?).ok()
 }
 
-fn store_account(account: &Account) -> Result<()> {
+pub fn save(account: &Account) -> Result<()> {
     let data = serde_json::to_vec(account).ctx(tr("Konto speichern"))?;
     store::write_atomic(&ROOT.join("account.bin"), &store::protect(&data, false)?)
 }
@@ -140,15 +140,13 @@ fn finish(oauth: &Value) -> Result<Account> {
     let (_, mc) = post(&format!("{SERVICES}/authentication/login_with_xbox"), json!({"identityToken": identity}))?;
     let token = field(&mc["access_token"], "Minecraft-Token")?.to_string();
     let profile = profile(&token).map_err(|_| "Auf diesem Konto gibt es kein Minecraft: Java Edition".to_string())?;
-    let account = Account {
+    Ok(Account {
         name: field(&profile["name"], "Name")?.into(),
         uuid: field(&profile["id"], "UUID")?.into(),
         expires: now() + mc["expires_in"].as_u64().unwrap_or(86400),
         refresh: field(&oauth["refresh_token"], "Aktualisierungstoken")?.into(),
         token,
-    };
-    store_account(&account)?;
-    Ok(account)
+    })
 }
 
 pub fn profile(token: &str) -> Result<Value> {

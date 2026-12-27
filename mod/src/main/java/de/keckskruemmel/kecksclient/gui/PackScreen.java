@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.keckskruemmel.kecksclient.module.Modules;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,6 +16,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -24,8 +27,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -34,7 +40,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class PackScreen extends Screen {
-	private static final String GAME = "1.21.11";
+	private static final String GAME = SharedConstants.getCurrentVersion().name();
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
 	private static final int ROW_H = 30;
 
@@ -254,12 +260,17 @@ public final class PackScreen extends Screen {
 			JsonObject file = files.get(0).getAsJsonObject();
 			for (JsonElement f : files) if (f.getAsJsonObject().get("primary").getAsBoolean()) file = f.getAsJsonObject();
 			String url = file.get("url").getAsString();
+			String sha1 = file.getAsJsonObject("hashes").get("sha1").getAsString();
 			String name = file.get("filename").getAsString().replaceAll("[^A-Za-z0-9._+() -]", "_");
 			if (!url.startsWith("https://cdn.modrinth.com/") || !name.toLowerCase(Locale.ROOT).endsWith(".zip") || name.startsWith(".")) throw new IllegalStateException("bad file");
 			try {
 				Files.createDirectories(dir);
 				Path part = dir.resolve(name + ".part");
-				HTTP.send(request(url), HttpResponse.BodyHandlers.ofFile(part));
+				int status = HTTP.send(request(url), HttpResponse.BodyHandlers.ofFile(part)).statusCode();
+				if (status != 200 || !sha1.equalsIgnoreCase(sha1(part))) {
+					Files.delete(part);
+					throw new IllegalStateException("bad download, HTTP " + status);
+				}
 				Files.move(part, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
 			} catch (Exception e) {
 				throw new IllegalStateException(e);
@@ -274,6 +285,14 @@ public final class PackScreen extends Screen {
 			selected.add(id);
 			state.put(r.id, "Aktiv");
 		}));
+	}
+
+	private static String sha1(Path file) throws Exception {
+		MessageDigest digest = MessageDigest.getInstance("SHA-1");
+		try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) {
+			in.transferTo(OutputStream.nullOutputStream());
+		}
+		return HexFormat.of().formatHex(digest.digest());
 	}
 
 	private static HttpRequest request(String url) {

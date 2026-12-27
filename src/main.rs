@@ -25,6 +25,9 @@ fn main() -> eframe::Result {
         let (path, page) = v.split_once(';').unwrap_or((&v, "home"));
         (std::path::PathBuf::from(path), page.to_string())
     });
+    if shot.is_none() && !window::first_instance() {
+        return Ok(());
+    }
     let icon = egui::IconData { rgba: include_bytes!("../assets/icon64.rgba").to_vec(), width: 64, height: 64 };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Kecks Client")

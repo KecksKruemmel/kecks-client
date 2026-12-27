@@ -52,7 +52,6 @@ public final class KecksClient implements ClientModInitializer {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay) Modules.AUTO_GG.message(message);
 		});
-		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : Modules.CHAT_TIME.stamp(Modules.NICK_HIDER.hide(message)));
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
 			Modules.FOOD_INFO.tooltip(stack, lines);
 			Modules.DURABILITY_TIP.tooltip(stack, lines);

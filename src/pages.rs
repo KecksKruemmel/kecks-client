@@ -18,7 +18,7 @@ pub fn scroll() -> egui::ScrollArea {
 }
 
 fn row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    theme::card().inner_margin(egui::Margin::symmetric(14, 8)).show(ui, |ui| {
+    theme::plain().inner_margin(egui::Margin::symmetric(2, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(add);
     });
@@ -60,7 +60,7 @@ fn play_button(ui: &mut Ui, size: egui::Vec2) -> egui::Response {
     let hot = theme::fade(ui.ctx(), resp.id.with("hot"), resp.hovered() || resp.has_focus(), 0.15);
     let rect = Rect::from_center_size(slot.center(), slot.size() * theme::press_scale(ui, &resp));
     theme::raised(ui.painter(), rect, resp.is_pointer_button_down_on(), theme::ACCENT().lerp_to_gamma(theme::ACCENT_HI(), hot));
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Spielen"), theme::pixel(26.0), theme::ON_ACCENT());
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Spielen"), theme::pixel(18.0), theme::ON_ACCENT());
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -89,13 +89,6 @@ fn play_progress(ui: &mut Ui, size: egui::Vec2, label: &str, fraction: Option<f3
         None => label.to_string(),
     };
     painter.text(rect.center(), Align2::CENTER_CENTER, text, theme::bold(15.0), theme::TEXT());
-}
-
-fn badge(painter: &egui::Painter, at: egui::Pos2, text: &str) {
-    let galley = painter.layout_no_wrap(text.into(), theme::bold(11.5), theme::MUTED());
-    let pill = Rect::from_min_size(at, galley.size() + vec2(16.0, 8.0));
-    painter.rect_filled(pill, pill.height() / 2.0, theme::HOVER());
-    painter.galley(pill.min + vec2(8.0, 4.0), galley, theme::MUTED());
 }
 
 fn count(n: u64) -> String {
@@ -142,7 +135,7 @@ fn skeleton(ui: &mut Ui) {
     for n in 0..6 {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
         let painter = ui.painter();
-        theme::slab(painter, rect, theme::CARD());
+        crate::kit::groove(painter, rect.left_top(), rect.right_top());
         painter.rect_filled(Rect::from_min_size(rect.min + vec2(12.0, 12.0), vec2(48.0, 48.0)), theme::R_CONTROL, shade);
         let width = rect.width() * [0.32, 0.24, 0.4, 0.28, 0.36, 0.22][n];
         painter.rect_filled(Rect::from_min_size(rect.min + vec2(74.0, 18.0), vec2(width, 12.0)), 6.0, shade);
@@ -196,82 +189,58 @@ impl App {
             }
             return;
         };
-        let height = (ui.available_height() - 196.0).clamp(260.0, 320.0);
-        let (hero, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        let painter = ui.painter_at(hero);
+        let height = (ui.available_height() - 316.0).clamp(220.0, 460.0);
+        let (frame, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+        let hero = frame.shrink(7.0);
+        let painter = ui.painter().clone();
         let mods = content::list(&instance.dir().join("mods"), &[".jar"]).iter().filter(|m| m.enabled).count();
-        let mut chips = vec![(instance.label(), false), (tf!("{mods} Mods"; mods = mods), false)];
+        let mut facts = vec![String::new(), instance.label(), tf!("{mods} Mods"; mods = mods)];
         if self.settings.client_mod && crate::client_mod::supported(&instance) {
-            chips.push((tr("Kecks-Mod").into(), true));
+            facts.push(tr("Kecks-Mod").into());
         }
         let ram = if instance.ram_mb > 0 { instance.ram_mb } else { self.settings.ram_mb };
-        chips.push((format!("{} GB RAM", ram / 1024), false));
-        let played = match instance.last_played {
+        facts.push(format!("{} GB RAM", ram / 1024));
+        facts[0] = match instance.last_played {
             0 => tr("Noch nie gespielt").to_string(),
             t => tf!("Zuletzt gespielt {}", ago(crate::auth::now().saturating_sub(t))),
         };
         let shot = if self.settings.hero_shots { content::list(&instance.dir().join("screenshots"), &[".png"]).pop() } else { None };
         let texture = shot.and_then(|s| self.images.get(ui.ctx(), &s.path.to_string_lossy(), 1600));
-        let (left, top_block, art) = match &texture {
+        let art = match &texture {
             Some(tex) => {
                 let [w, h] = tex.resolution().map(|v| v as f32);
                 let ratio = (hero.width() / hero.height()) / (w / h);
                 let crop = if ratio > 1.0 { vec2(1.0, 1.0 / ratio) } else { vec2(ratio, 1.0) };
                 let uv = Rect::from_center_size(pos2(0.5, 0.5), crop);
-                painter.add(egui::epaint::RectShape::filled(hero, theme::R_CARD, Color32::WHITE).with_texture(tex.id(), uv));
-                let mut mesh = egui::Mesh::default();
-                let scrim = hero.with_max_x(hero.left() + hero.width() * 0.75);
-                for (pos, alpha) in [(scrim.left_top(), 220), (scrim.right_top(), 0), (scrim.right_bottom(), 0), (scrim.left_bottom(), 220)] {
-                    mesh.colored_vertex(pos, Color32::from_black_alpha(alpha));
-                }
-                mesh.add_triangle(0, 1, 2);
-                mesh.add_triangle(0, 2, 3);
-                painter.add(mesh);
-                (hero.left() + 40.0, hero.center().y, None)
+                painter.add(egui::epaint::RectShape::filled(hero, 4.0, Color32::WHITE).with_texture(tex.id(), uv));
+                None
             }
             None => {
-                painter.rect_filled(hero, theme::R_CARD, theme::RAIL());
-                let px = (hero.height() * 0.62 / 16.0).min(hero.width() * 0.4 / 23.0).floor();
-                let art = pos2(hero.right() - 23.0 * px - 40.0, hero.center().y - 8.0 * px);
+                painter.rect_filled(hero, 4.0, theme::RAIL());
+                let px = (hero.height() * 0.62 / 16.0).floor();
+                let art = pos2(hero.center().x - 8.0 * px, hero.center().y - 8.0 * px);
                 let eaten = self.cookie_progress(ui);
                 theme::cookie_eaten(&painter, art, px, eaten);
                 theme::crumbs(&painter, art, px);
-                (hero.left() + 44.0, hero.center().y, Some((art, px)))
+                Some((art, px))
             }
         };
         crate::kit::bezel(&painter, hero);
-        let max_text = art.map_or(hero.width() * 0.6, |(a, _)| a.x - left - 40.0);
-        let (ink, soft) = if texture.is_some() { (Color32::from_rgb(0xf5, 0xea, 0xdb), Color32::from_rgb(0xd6, 0xc4, 0xb2)) } else { (theme::TEXT(), theme::MUTED()) };
-        let title = painter.layout(instance.name.clone(), theme::pixel(48.0), ink, max_text);
-        let block = title.size().y + 172.0;
-        let mut y = top_block - block / 2.0;
-        painter.text(pos2(left, y), Align2::LEFT_TOP, tr("Ausgewählte Instanz"), theme::font(13.0), soft);
-        y += 22.0;
-        let title_h = title.size().y;
-        painter.galley(pos2(left, y), title, ink);
-        y += title_h + 16.0;
-        let play = Rect::from_min_size(pos2(left, y), vec2(280.0, 64.0));
-        y += 64.0 + 18.0;
-        let mut x = left;
-        for (text, accent) in &chips {
-            let galley = painter.layout_no_wrap(text.clone(), theme::bold(12.5), if *accent { theme::ACCENT() } else { theme::TEXT() });
-            let pill = Rect::from_min_size(pos2(x, y), galley.size() + vec2(20.0, 10.0));
-            if pill.right() > left + max_text {
-                break;
-            }
-            painter.rect_filled(pill, pill.height() / 2.0, if *accent { theme::ACCENT().gamma_multiply(0.14) } else { theme::HOVER() });
-            painter.galley(pill.min + vec2(10.0, 5.0), galley, theme::TEXT());
-            x = pill.right() + 6.0;
-        }
-        if x + 12.0 + 160.0 < left + max_text {
-            painter.text(pos2(x + 6.0, y + 13.0), Align2::LEFT_CENTER, &played, theme::font(13.0), soft);
-        }
-        let mut overlay = ui.new_child(egui::UiBuilder::new().max_rect(play.expand2(vec2(220.0, 0.0)).with_min_x(play.left())));
+        ui.add_space(8.0);
+        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
+        let play = Rect::from_min_size(pos2(bar.right() - 190.0, bar.top() + 3.0), vec2(190.0, 50.0));
+        let room = play.left() - bar.left() - 24.0;
+        crate::kit::flach::clipped(&painter, pos2(bar.left() + 2.0, bar.top() + 17.0), &instance.name, theme::pixel(26.0), room, theme::TEXT());
+        crate::kit::flach::clipped(&painter, pos2(bar.left() + 2.0, bar.top() + 43.0), &facts.join(", "), theme::font(13.0), room, theme::MUTED());
+        let mut overlay = ui.new_child(egui::UiBuilder::new().max_rect(play));
         overlay.horizontal(|ui| {
             if self.running {
-                if button(ui, tr("Beenden"), play.size(), false).clicked() {
-                    self.stop_game();
-                }
+                let waiting = self.stopping.is_some_and(|t| t.elapsed().as_secs() < 30);
+                ui.add_enabled_ui(!waiting, |ui| {
+                    if button(ui, if waiting { tr("Speichert und beendet") } else { tr("Beenden") }, play.size(), false).clicked() {
+                        self.confirm = Some(Confirm::StopGame);
+                    }
+                });
             } else if self.busy {
                 let (label, done, total) = self.progress.get();
                 play_progress(ui, play.size(), &label, (total > 0).then(|| done as f32 / total as f32));
@@ -340,7 +309,7 @@ impl App {
 
     fn library(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tr("Deine Instanzen")).font(theme::bold(16.0)));
+            ui.label(RichText::new(tr("Instanzen")).font(theme::bold(16.0)));
             right(ui, |ui| {
                 if ui.link(muted(tr("Alle verwalten"))).clicked() {
                     self.page = Page::Instances;
@@ -352,20 +321,15 @@ impl App {
         egui::ScrollArea::horizontal().id_salt("library").show(ui, |ui| {
             ui.horizontal(|ui| {
                 for instance in self.instances.clone() {
-                    let (slot, resp) = ui.allocate_exact_size(vec2(200.0, 112.0), Sense::click());
+                    let (slot, resp) = ui.allocate_exact_size(vec2(200.0, 64.0), Sense::click());
                     let active = selected.as_ref() == Some(&instance.id);
                     let hot = theme::fade(ui.ctx(), resp.id.with("hot"), resp.hovered() || resp.has_focus(), 0.15);
                     let lift = theme::fade(ui.ctx(), resp.id.with("active"), active, 0.2);
                     let rect = Rect::from_center_size(slot.center() - vec2(0.0, 2.0 * hot), slot.size() * theme::press_scale(ui, &resp));
                     let painter = ui.painter();
-                    theme::slab(painter, rect, theme::CARD().lerp_to_gamma(theme::HOVER(), hot));
-                    if lift > 0.0 {
-                        painter.rect_stroke(rect, theme::R_CARD, egui::Stroke::new(2.0, theme::ACCENT().gamma_multiply(lift)), egui::StrokeKind::Inside);
-                    }
-                    badge(painter, rect.min + vec2(14.0, 14.0), instance.loader.name());
-                    let name = painter.layout(instance.name.clone(), theme::bold(15.0), theme::TEXT(), rect.width() - 28.0);
-                    painter.galley(pos2(rect.left() + 14.0, rect.bottom() - 34.0 - name.size().y), name, theme::TEXT());
-                    painter.text(pos2(rect.left() + 14.0, rect.bottom() - 14.0), Align2::LEFT_BOTTOM, format!("Minecraft {}", instance.version), theme::font(12.5), theme::MUTED());
+                    painter.add(crate::kit::key_shape(rect, false, hot, lift));
+                    crate::kit::flach::clipped(painter, rect.left_center() + vec2(14.0, -10.0), &instance.name, theme::bold(14.5), rect.width() - 28.0, theme::TEXT().lerp_to_gamma(theme::ACCENT(), lift));
+                    crate::kit::flach::clipped(painter, rect.left_center() + vec2(14.0, 11.0), &instance.label(), theme::font(12.5), rect.width() - 28.0, theme::MUTED());
                     let resp = resp.on_hover_text(tr("Doppelklick startet")).on_hover_cursor(egui::CursorIcon::PointingHand);
                     if resp.clicked() || resp.double_clicked() {
                         self.settings.selected = instance.id.clone();
@@ -375,13 +339,8 @@ impl App {
                         self.play(false);
                     }
                 }
-                let (slot, resp) = ui.allocate_exact_size(vec2(112.0, 112.0), Sense::click());
-                let rect = Rect::from_center_size(slot.center(), slot.size() * theme::press_scale(ui, &resp));
-                let hot = resp.hovered();
-                ui.painter().rect_stroke(rect, theme::R_CARD, egui::Stroke::new(1.5, if hot { theme::ACCENT() } else { theme::LINE() }), egui::StrokeKind::Inside);
-                ui.painter().text(rect.center() - vec2(0.0, 10.0), Align2::CENTER_CENTER, "+", theme::font(30.0), if hot { theme::ACCENT() } else { theme::MUTED() });
-                ui.painter().text(rect.center() + vec2(0.0, 20.0), Align2::CENTER_CENTER, tr("Neu"), theme::bold(13.0), if hot { theme::TEXT() } else { theme::MUTED() });
-                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                let (slot, _) = ui.allocate_exact_size(vec2(72.0, 64.0), Sense::hover());
+                if theme::tab(ui, slot, tr("Neu"), false) {
                     self.editor = Some(Instance::default());
                 }
             });
@@ -399,10 +358,9 @@ impl App {
             });
         });
         ui.add_space(4.0);
-        theme::card().show(ui, |ui| {
+        theme::plain().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.set_height(78.0);
-            ui.label(RichText::new(&self.settings.server).font(theme::bold(16.0)));
+            ui.label(RichText::new(&self.settings.server).font(crate::kit::thin(14.5)));
             let (color, text, ping) = match &self.server {
                 Some(Ok(s)) => (theme::OK(), tf!("{} von {} online", s.online, s.max), format!("{} ms", s.millis)),
                 Some(Err(_)) => (theme::DANGER(), tr("Nicht erreichbar").to_string(), String::new()),
@@ -424,7 +382,7 @@ impl App {
     }
 
     fn instances_page(&mut self, ui: &mut Ui) {
-        let sub = tf!("{} Instanzen", self.instances.len());
+        let sub = if self.instances.len() == 1 { tr("1 Instanz").to_string() } else { tf!("{} Instanzen", self.instances.len()) };
         head(ui, tr("Instanzen"), &sub, |ui| {
             if button(ui, tr("Neue Instanz"), vec2(0.0, 34.0), true).clicked() {
                 self.editor = Some(Instance::default());
@@ -446,21 +404,15 @@ impl App {
                     ui.spacing_mut().item_spacing.x = gap;
                     for instance in chunk {
                         let active = selected.as_ref() == Some(&instance.id);
-                        let frame = theme::card().stroke(egui::Stroke::new(2.0, if active { theme::ACCENT() } else { theme::CARD() }));
+                        let frame = theme::card().picked(active);
                         let pick_id = ui.scope_id().with(("pick", &instance.id));
                         let pick = ui.ctx().data(|d| d.get_temp::<Rect>(pick_id)).map(|r| ui.interact(r, pick_id, Sense::click()));
                         let card = frame.show(ui, |ui| ui.vertical(|ui| {
                             ui.set_width(width - 32.0);
-                            ui.horizontal(|ui| {
-                                egui::Frame::new().fill(theme::HOVER()).corner_radius(10).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
-                                    ui.label(RichText::new(instance.loader.name()).font(theme::bold(11.5)).color(theme::MUTED()));
-                                });
-                            });
-                            ui.add_space(6.0);
                             ui.add(egui::Label::new(RichText::new(&instance.name).font(theme::bold(17.0))).truncate());
                             let mods = content::list(&instance.dir().join("mods"), &[".jar"]).len();
                             let ram = if instance.ram_mb > 0 { format!(", {} GB RAM", instance.ram_mb / 1024) } else { String::new() };
-                            ui.label(muted(tf!("Minecraft {}, {mods} Mods{ram}", instance.version; mods = mods, ram = ram)));
+                            ui.label(muted(format!("{}, {}{ram}", instance.label(), tf!("{mods} Mods"; mods = mods))));
                             ui.add_space(8.0);
                             ui.horizontal(|ui| {
                                 ui.add_enabled_ui(!self.busy && !self.running, |ui| {
@@ -544,7 +496,7 @@ impl App {
         }
         if self.updates.0 == instance.id && self.updates.1 > 0 {
             let n = self.updates.1;
-            theme::card().show(ui, |ui| {
+            theme::plain().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(if n == 1 { tr("1 Update verfügbar").to_string() } else { tf!("{n} Updates verfügbar"; n = n) }).font(theme::bold(15.0)).color(theme::ACCENT()));
@@ -651,7 +603,7 @@ impl App {
             return;
         }
         if let Some(error) = self.search_error.clone() {
-            theme::card().show(ui, |ui| {
+            theme::plain().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new(if self.source == Source::Modrinth { tr("Modrinth antwortet gerade nicht") } else { tr("CurseForge antwortet gerade nicht") }).font(theme::bold(15.0)));
                 ui.label(muted(error));
@@ -872,11 +824,7 @@ impl App {
                 self.anim_picker(ui);
                 ui.add_space(22.0);
                 if ui.button(tr("Abmelden")).clicked() {
-                    crate::auth::logout();
-                    crate::app::forget_skin();
-                    self.account = None;
-                    self.skin = std::sync::Arc::new(crate::skin3d::Skin::keks());
-                    self.skin_requested = false;
+                    self.logout();
                 }
             });
         });
@@ -1070,13 +1018,21 @@ impl App {
                         if button(ui, tr("Speichern"), vec2(120.0, 34.0), true).clicked() {
                             keep = false;
                             let mut saved = draft.clone();
+                            let mut moved = false;
                             if new {
                                 saved.id = store::new_id(&saved.name, &self.instances);
                                 self.settings.selected = saved.id.clone();
                                 self.save_settings();
                                 self.instances.push(saved);
                             } else if let Some(slot) = self.instances.iter_mut().find(|i| i.id == saved.id) {
+                                moved = saved.loader != Loader::Vanilla
+                                    && (slot.version != saved.version || slot.loader != saved.loader)
+                                    && !content::list(&saved.dir().join("mods"), &[".jar"]).is_empty();
                                 *slot = saved;
+                            }
+                            if moved {
+                                self.updates = Default::default();
+                                self.info(tr("Andere Version gewählt. Aktualisiere jetzt unter Mods, sonst startet das Spiel vielleicht nicht."));
                             }
                             self.save_instances();
                         }
@@ -1094,15 +1050,21 @@ impl App {
             let what = match &confirm {
                 Confirm::DeleteInstance(id) => self.instances.iter().find(|i| &i.id == id).map(|i| tf!("Instanz „{}“ mit Welten und Mods", i.name)).unwrap_or_default(),
                 Confirm::DeleteFile(path) => format!("„{}“", path.file_name().unwrap_or_default().to_string_lossy()),
+                Confirm::StopGame if self.stopping.is_some() => tr("Das Spiel reagiert nicht. Jetzt geht verloren, was noch nicht gespeichert ist.").into(),
+                Confirm::StopGame => tr("Das Spiel speichert deine Welt und schließt sich dann.").into(),
+            };
+            let (question, action) = match &confirm {
+                Confirm::StopGame => (tr("Minecraft beenden?"), tr("Beenden")),
+                _ => (tr("In den Papierkorb verschieben?"), tr("Verschieben")),
             };
             let mut choice = None;
             let modal = egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| {
                 ui.set_width(380.0);
-                ui.label(RichText::new(tr("In den Papierkorb verschieben?")).font(theme::bold(18.0)));
+                ui.label(RichText::new(question).font(theme::bold(18.0)));
                 ui.label(what);
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if button(ui, tr("Verschieben"), vec2(120.0, 34.0), true).clicked() {
+                    if button(ui, action, vec2(120.0, 34.0), true).clicked() {
                         choice = Some(true);
                     }
                     if button(ui, tr("Abbrechen"), vec2(100.0, 34.0), false).clicked() {

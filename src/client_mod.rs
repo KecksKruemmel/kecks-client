@@ -1,9 +1,10 @@
+use crate::content;
 use crate::modrinth::{self, Kind};
 use crate::net::{Ctx, Progress, Result};
 use crate::store::{self, Instance, Loader};
 use serde_json::{Value, json};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const JAR_1_21: &[u8] = include_bytes!("../assets/kecksclient.jar");
 const JAR_26_1: &[u8] = include_bytes!("../assets/kecksclient-26.1.jar");
@@ -135,24 +136,45 @@ pub fn sync(instance: &Instance, enabled: bool, progress: &Progress) -> Result<(
     if fs::read(&file).ok().as_deref() != Some(jar) {
         store::write_atomic(&file, jar)?;
     }
-    let has_api = fs::read_dir(&mods)
+    let (fitting, outdated): (Vec<_>, Vec<_>) = content::list(&mods, &[".jar"])
         .into_iter()
-        .flatten()
-        .flatten()
-        .any(|e| e.file_name().to_string_lossy().to_lowercase().starts_with("fabric-api") && e.file_name().to_string_lossy().ends_with(".jar"));
-    if !has_api {
+        .filter(|e| e.enabled && e.name.to_lowercase().starts_with("fabric-api"))
+        .partition(|e| api_fits(&e.path, &instance.version));
+    if fitting.is_empty() {
         progress.set("Fabric API laden", 0, 0);
         modrinth::install("fabric-api", Kind::Mod, instance, progress)?;
     }
+    for old in outdated {
+        store::recycle(&old.path)?;
+    }
     Ok(())
+}
+
+fn api_fits(jar: &Path, game: &str) -> bool {
+    let built_for = || -> Option<String> {
+        let mut zip = zip::ZipArchive::new(fs::File::open(jar).ok()?).ok()?;
+        let meta: Value = serde_json::from_reader(zip.by_name("fabric.mod.json").ok()?).ok()?;
+        Some(meta["version"].as_str()?.split_once('+')?.1.to_string())
+    };
+    let line = |version: &str| jar_for(version).map(|jar| jar.as_ptr());
+    built_for().is_none_or(|v| line(&v) == line(game))
 }
 
 fn config_path(instance: &Instance) -> PathBuf {
     instance.dir().join("config").join("kecksclient.json")
 }
 
+fn read(instance: &Instance) -> Result<Value> {
+    let bytes = match fs::read(config_path(instance)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
+        other => other.ctx("Kecks-Mod")?,
+    };
+    let config: Value = serde_json::from_slice(&bytes).ctx("Kecks-Mod")?;
+    Ok(if config.is_object() { config } else { json!({}) })
+}
+
 pub fn load(instance: &Instance) -> Value {
-    fs::read(config_path(instance)).ok().and_then(|b| serde_json::from_slice(&b).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}))
+    read(instance).unwrap_or_else(|_| json!({}))
 }
 
 pub fn enabled(config: &Value, module: &Module) -> bool {
@@ -160,6 +182,7 @@ pub fn enabled(config: &Value, module: &Module) -> bool {
 }
 
 pub fn set(instance: &Instance, config: &mut Value, id: &str, on: bool) -> Result<()> {
+    *config = read(instance)?;
     if !config["modules"].is_object() {
         config["modules"] = json!({});
     }
@@ -192,11 +215,31 @@ mod tests {
     fn toggles_keep_other_fields() {
         let instance = Instance { id: "kecks-mod-test".into(), ..Default::default() };
         let mut config = json!({"modules": {"fps": {"enabled": true, "x": 0.5}}});
+        let changed_in_game = json!({"modules": {"fps": {"enabled": true, "x": 0.9}}});
+        store::write_atomic(&config_path(&instance), changed_in_game.to_string().as_bytes()).unwrap();
         set(&instance, &mut config, "fps", false).unwrap();
         let back = load(&instance);
-        assert_eq!(back["modules"]["fps"]["x"], 0.5);
+        assert_eq!(back, config);
+        assert_eq!(back["modules"]["fps"]["x"], 0.9);
         assert!(!enabled(&back, &MODULES[0]));
         assert!(enabled(&back, &MODULES[2]));
+        fs::write(config_path(&instance), b"{").unwrap();
+        assert!(set(&instance, &mut config, "fps", true).is_err());
+        assert_eq!(fs::read(config_path(&instance)).unwrap(), b"{");
         let _ = fs::remove_dir_all(instance.dir());
+    }
+
+    #[test]
+    fn fabric_api_must_match_the_game() {
+        use std::io::Write;
+        let jar = std::env::temp_dir().join(format!("kecks-api-{}.jar", std::process::id()));
+        let mut zip = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+        zip.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(br#"{"id": "fabric-api", "version": "0.155.5+26.1.2"}"#).unwrap();
+        zip.finish().unwrap();
+        assert!(api_fits(&jar, "26.1.2") && api_fits(&jar, "26.1"));
+        assert!(!api_fits(&jar, "1.21.11"));
+        assert!(api_fits(Path::new("fehlt.jar"), "1.21.11"));
+        fs::remove_file(jar).unwrap();
     }
 }

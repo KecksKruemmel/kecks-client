@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 use super::geraet::{Look, now};
-use eframe::egui::{self, Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 use egui::epaint::{PathShape, PathStroke, RectShape, Shadow};
 use std::f32::consts::FRAC_PI_2;
 
@@ -68,11 +68,6 @@ pub fn shade(rect: Rect, radius: f32, by: f32) -> Shape {
     Shape::Rect(shadow.as_shape(rect, radius))
 }
 
-pub fn halo(rect: Rect, radius: f32, color: Color32, power: f32) -> Shape {
-    let shadow = Shadow { offset: [0, 0], blur: 12, spread: 1, color: color.gamma_multiply(0.45 * power) };
-    Shape::Rect(shadow.as_shape(rect, radius))
-}
-
 pub fn face(rect: Rect, radius: f32, base: Color32, down: bool) -> Shape {
     let l = now();
     let base = if down { mix(base, B, 0.12) } else { base };
@@ -102,12 +97,18 @@ pub fn deep(rect: Rect, radius: f32, fill: Color32) -> Shape {
 }
 
 pub fn lit(rect: Rect, radius: f32, base: Color32, down: bool, power: f32) -> Shape {
-    let a = now().accent;
-    if power <= 0.0 {
-        return face(rect, radius, base, down);
-    }
-    let edge = RectShape::stroke(rect, CornerRadius::from(radius), Stroke::new(1.75, a.gamma_multiply(power)), StrokeKind::Inside);
-    Shape::Vec(vec![halo(rect, radius, a, power), face(rect, radius, base, down), Shape::Rect(edge)])
+    if power > 0.5 { pressed(rect, radius, base) } else { face(rect, radius, base, down) }
+}
+
+pub fn pressed(rect: Rect, radius: f32, base: Color32) -> Shape {
+    let l = now();
+    let points = outline(rect.shrink(0.5), radius);
+    let (colors, edge) = if !l.dark && luma(base) > 0.72 {
+        ([mix(base, B, 0.17), mix(base, B, 0.06)], [mix(base, B, 0.36), mix(base, B, 0.26), mix(base, B, 0.16), mix(base, B, 0.1)])
+    } else {
+        ([mix(base, B, 0.64), mix(base, B, 0.34)], [mix(base, B, 0.8), mix(base, B, 0.7), mix(base, W, 0.04), mix(base, W, 0.22)])
+    };
+    Shape::Vec(vec![sheet(&points, rect, &colors), rim(points, 1.2, edge)])
 }
 
 pub fn knob(c: Pos2, r: f32, hot: f32) -> Shape {
@@ -123,12 +124,19 @@ pub fn knob(c: Pos2, r: f32, hot: f32) -> Shape {
     Shape::Vec(vec![shade(rect, r, if r > 20.0 { 1.8 } else { 0.8 }), sheet(&points, rect, &colors), rim(points, if r > 20.0 { 1.6 } else { 1.0 }, silver(&l, l.key))])
 }
 
-pub fn small_knob(c: Pos2, r: f32, hot: f32) -> Shape {
+pub fn cap(rect: Rect, hot: f32) -> Shape {
     let l = now();
-    let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
-    let points = outline(rect, r);
-    let k = if l.dark { mix(l.key, W, 0.5 + 0.1 * hot) } else { W };
-    Shape::Vec(vec![shade(rect, r, 0.6), sheet(&points, rect, &[mix(k, W, 0.6), k, mix(k, B, 0.22)]), rim(points, 1.0, [W, mix(k, W, 0.3), mix(k, B, 0.25), mix(k, W, 0.2)])])
+    let points = outline(rect.shrink(0.5), 3.0);
+    let k = if l.dark { mix(l.key, W, 0.62 + 0.12 * hot) } else { mix(l.plate, W, 0.6 + 0.4 * hot) };
+    let c = rect.center();
+    let groove = Stroke::new(1.6, mix(k, B, 0.5));
+    let half = rect.height() * 0.24;
+    Shape::Vec(vec![
+        shade(rect, 3.0, 0.5),
+        sheet(&points, rect, &[mix(k, W, 0.45), mix(k, B, 0.2)]),
+        rim(points, 1.0, [W, mix(k, W, 0.35), mix(k, B, 0.3), mix(k, B, 0.25)]),
+        Shape::line_segment([c - vec2(0.0, half), c + vec2(0.0, half)], groove),
+    ])
 }
 
 pub fn frame(p: &Painter, rect: Rect) {
@@ -151,9 +159,6 @@ pub fn ticks(p: &Painter, c: Pos2, from: f32, to: f32, count: usize, radii: (f32
         let d = vec2(a.sin(), -a.cos());
         let on = ((value - t) * (count - 1) as f32 + 1.0).clamp(0.0, 1.0) * if value > 0.002 { 1.0 } else { 0.0 };
         let span = [c + d * radii.0, c + d * radii.1];
-        if on > 0.0 {
-            p.line_segment(span, Stroke::new(5.0, l.accent.gamma_multiply(0.2 * on)));
-        }
         p.line_segment(span, Stroke::new(2.0, mix(off, l.accent, on)));
     }
 }
@@ -168,36 +173,36 @@ pub fn turn(p: &Painter, c: Pos2, r: f32, shown: f32, hot: f32) {
 
 pub fn toggle(p: &Painter, rect: Rect, t: f32, hot: f32) {
     let l = now();
-    let r = rect.height() / 2.0;
-    if t > 0.0 {
-        p.add(halo(rect, r, l.accent, 0.8 * t));
-    }
-    p.add(deep(rect, r, if l.dark { l.well } else { mix(l.plate, B, 0.1) }));
-    if t > 0.0 {
-        let lit = l.accent.gamma_multiply(t);
-        p.rect_filled(rect.shrink(1.5), r, lit);
-    }
-    p.add(small_knob(pos2(rect.left() + r + (rect.width() - 2.0 * r) * t, rect.center().y), r - 3.0, hot));
+    let well = if l.dark { l.well } else { mix(l.plate, B, 0.14) };
+    p.add(deep(rect, 5.0, well));
+    let mark = |x: f32, color: Color32| {
+        p.rect_filled(Rect::from_center_size(pos2(x, rect.center().y), vec2(4.0, rect.height() * 0.46)), 1.0, color);
+    };
+    let dull = mix(well, if l.dark { W } else { B }, 0.2);
+    let wide = rect.width() * 0.5 - 2.0;
+    mark(rect.left() + rect.width() * 0.25, dull.lerp_to_gamma(l.accent, t));
+    mark(rect.right() - rect.width() * 0.25, dull);
+    let left = rect.left() + 2.0 + (rect.width() - 4.0 - wide) * t;
+    p.add(cap(Rect::from_min_size(pos2(left, rect.top() + 2.0), vec2(wide, rect.height() - 4.0)), hot));
 }
 
 pub fn track(p: &Painter, rect: Rect, value: f32, color: Color32) {
     let l = now();
-    let r = rect.height() / 2.0;
-    p.add(deep(rect.expand(1.0), r + 1.0, if l.dark { l.well } else { mix(l.plate, B, 0.1) }));
-    let w = rect.width() * value.clamp(0.0, 1.0);
-    if w > 1.0 {
-        p.rect_filled(Rect::from_min_size(rect.min, vec2(w, rect.height())), r, color);
+    let rect = Rect::from_center_size(rect.center(), vec2(rect.width(), rect.height().clamp(9.0, 14.0)));
+    let off = if l.dark { mix(l.key, W, 0.1) } else { mix(l.plate, B, 0.17) };
+    let count = ((rect.width() + 3.0) / 7.0).round().max(1.0) as usize;
+    let step = (rect.width() + 3.0) / count as f32;
+    for i in 0..count {
+        let on = value > 0.0 && (i as f32) < value.clamp(0.0, 1.0) * count as f32;
+        p.rect_filled(Rect::from_min_size(rect.min + vec2(i as f32 * step, 0.0), vec2(step - 3.0, rect.height())), 1.0, if on { color } else { off });
     }
 }
 
 pub fn trigger(p: &Painter, c: Pos2, r: f32, hover: f32, hot: f32, down: bool) {
     let l = now();
-    let base = mix(l.accent, W, 0.08 * hover);
+    let base = mix(l.accent, W, 0.08 * hover.max(hot));
     let whole = Rect::from_center_size(c, Vec2::splat(r * 2.0));
     p.add(knob(c, r, 0.0));
-    if hot + hover > 0.0 {
-        p.add(halo(whole.shrink(8.0), r - 8.0, l.accent, (0.5 * hover + hot).min(1.0)));
-    }
     let q = whole.shrink(if down { 10.0 } else { 9.0 });
     let points = outline(q, r);
     p.add(sheet(&points, q, &if down { [mix(base, B, 0.12), base] } else { [mix(base, W, 0.2), mix(base, B, 0.12)] }));

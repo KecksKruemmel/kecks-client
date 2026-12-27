@@ -212,19 +212,33 @@ fn pending(instance: &Instance) -> Result<Vec<(PathBuf, Download)>> {
 pub fn update_mods(instance: &Instance, progress: &Progress) -> Result<usize> {
     progress.set(tr("Updates suchen"), 0, 0);
     let updates = pending(instance)?;
-    for (old, new) in &updates {
-        if new.path == *old {
-            crate::store::recycle(old)?;
-        }
-    }
-    let downloads: Vec<Download> = updates.iter().map(|u| u.1.clone()).collect();
+    let stage = instance.dir().join("mod-updates");
+    let downloads = staged(&updates, &stage);
     fetch_all("Updates", &downloads, progress)?;
+    let mut replaced = HashSet::new();
     for (old, new) in &updates {
-        if *old != new.path && old.exists() {
+        if !replaced.contains(old) {
             crate::store::recycle(old)?;
         }
+        if replaced.insert(&new.path) {
+            crate::store::rename(&in_stage(new, &stage), &new.path).ctx(tr("Umbenennen"))?;
+        }
     }
+    let _ = fs::remove_dir_all(stage);
     Ok(updates.len())
+}
+
+fn in_stage(new: &Download, stage: &Path) -> PathBuf {
+    stage.join(new.path.file_name().unwrap_or_default())
+}
+
+fn staged(updates: &[(PathBuf, Download)], stage: &Path) -> Vec<Download> {
+    let mut seen = HashSet::new();
+    updates
+        .iter()
+        .map(|(_, new)| Download { path: in_stage(new, stage), ..new.clone() })
+        .filter(|d| seen.insert(d.path.clone()))
+        .collect()
 }
 
 const PACK_HOSTS: [&str; 4] = ["https://cdn.modrinth.com/", "https://github.com/", "https://raw.githubusercontent.com/", "https://gitlab.com/"];
@@ -333,6 +347,15 @@ mod tests {
     fn query_is_encoded() {
         assert_eq!(url("search", &[("query", "a&b ü".into())]), format!("{API}/search?query=a%26b%20%C3%BC"));
         assert!(safe_id("../x").is_err());
+    }
+
+    #[test]
+    fn updates_download_beside_the_mods() {
+        let new = Download { url: "https://cdn.modrinth.com/a.jar".into(), path: "mods/a-3.jar".into(), sha1: None, size: None };
+        let updates = [(PathBuf::from("mods/a-1.jar"), new.clone()), (PathBuf::from("mods/a-2.jar"), new)];
+        let downloads = staged(&updates, Path::new("mod-updates"));
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(downloads[0].path, Path::new("mod-updates").join("a-3.jar"));
     }
 
     #[test]

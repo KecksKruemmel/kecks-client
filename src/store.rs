@@ -4,15 +4,24 @@ use crate::net::{Ctx, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
+use std::time::Duration;
 
 pub static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
     std::env::var_os("KECKSCLIENT_DATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("KecksClient"))
+        .unwrap_or_else(|| {
+            if cfg!(test) {
+                return std::env::temp_dir().join("kecks-client-test");
+            }
+            PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("KecksClient")
+        })
 });
+
+static UNREADABLE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Loader {
@@ -134,23 +143,61 @@ pub fn total_ram_mb() -> u64 {
     if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 { 0 } else { status.ullTotalPhys >> 20 }
 }
 
-pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
+fn unreadable(name: &str) -> String {
+    tf!("{name} ist gerade nicht lesbar und bleibt unverändert. Starte den Launcher neu."; name = name)
+}
+
+pub fn load<T: DeserializeOwned + Default>(name: &str) -> Result<T> {
     let path = ROOT.join(name);
-    let Ok(text) = fs::read(&path) else { return T::default() };
-    serde_json::from_slice(&text).unwrap_or_else(|_| {
-        let _ = fs::copy(&path, path.with_extension("broken"));
-        T::default()
+    let mut tries = 0;
+    let text = loop {
+        match fs::read(&path) {
+            Ok(text) => break text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(T::default()),
+            Err(_) if tries < 5 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(_) => {
+                UNREADABLE.lock().unwrap().push(name.into());
+                return Err(unreadable(name));
+            }
+        }
+    };
+    serde_json::from_slice(&text).map_err(|_| {
+        let copy = path.with_extension("broken");
+        if fs::copy(&path, &copy).is_err() {
+            UNREADABLE.lock().unwrap().push(name.into());
+            return unreadable(name);
+        }
+        tf!("{name} war beschädigt. Eine Kopie liegt unter {copy}."; name = name, copy = copy.display())
     })
+}
+
+pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    for _ in 0..20 {
+        match fs::rename(from, to) {
+            Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => std::thread::sleep(Duration::from_millis(50)),
+            done => return done,
+        }
+    }
+    fs::rename(from, to)
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     fs::create_dir_all(path.parent().ok_or(tr("Ungültiger Pfad"))?).ctx(tr("Ordner anlegen"))?;
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, data).ctx(tr("Speichern"))?;
-    fs::rename(&tmp, path).ctx(tr("Speichern"))
+    let mut file = fs::File::create(&tmp).ctx(tr("Speichern"))?;
+    file.write_all(data).and_then(|()| file.sync_all()).ctx(tr("Speichern"))?;
+    drop(file);
+    rename(&tmp, path).ctx(tr("Speichern"))
 }
 
 pub fn save<T: Serialize>(name: &str, value: &T) -> Result<()> {
+    if UNREADABLE.lock().unwrap().iter().any(|n| n == name) {
+        return Err(unreadable(name));
+    }
     write_atomic(&ROOT.join(name), &serde_json::to_vec_pretty(value).ctx(tr("Speichern"))?)
 }
 
@@ -238,6 +285,28 @@ mod tests {
         assert_eq!(theme(r#"{"theme":"nachtblau","other":"nacht"}"#), "nacht");
         assert_eq!(theme(r#"{"theme":"geraet"}"#), "keks");
         assert_eq!(theme(r#"{"theme":"silber","other":"creme"}"#), "keks");
+    }
+
+    #[test]
+    fn broken_file_is_copied_and_missing_file_is_empty() {
+        assert!(load::<Vec<Instance>>("test-missing.json").unwrap().is_empty());
+        write_atomic(&ROOT.join("test-broken.json"), b"[{").unwrap();
+        assert!(load::<Vec<Instance>>("test-broken.json").is_err());
+        assert_eq!(fs::read(ROOT.join("test-broken.broken")).unwrap(), b"[{");
+        save("test-broken.json", &Vec::<Instance>::new()).unwrap();
+        assert!(load::<Vec<Instance>>("test-broken.json").unwrap().is_empty());
+    }
+
+    #[test]
+    fn locked_file_is_never_overwritten() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = ROOT.join("test-locked.json");
+        write_atomic(&path, b"[]").unwrap();
+        let lock = fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        assert!(load::<Vec<Instance>>("test-locked.json").is_err());
+        drop(lock);
+        assert!(save("test-locked.json", &vec![Instance::default()]).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"[]");
     }
 
     #[test]

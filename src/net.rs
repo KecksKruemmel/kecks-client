@@ -104,7 +104,7 @@ impl Download {
                 return Err(tf!("Prüfsumme falsch: {}", self.url));
             }
         }
-        fs::rename(&part, &self.path).ctx(tr("Umbenennen"))
+        crate::store::rename(&part, &self.path).ctx(tr("Umbenennen"))
     }
 }
 
